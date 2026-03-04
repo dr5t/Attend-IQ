@@ -134,7 +134,6 @@ def global_face_login():
         if role == 'Super Admin':
             return True, ""
             
-        # Department Rule Priority Check
         from models import DepartmentRule
         from utils.geo import calculate_distance
         if department:
@@ -149,8 +148,6 @@ def global_face_login():
                         return False, f"Outside {department} Anchor. ({int(dist)}m away, {int(dept_rule.radius)}m required)"
                 except Exception as e:
                     return False, "Department location processing error."
-
-        # Fallback to General Micro-Zones
         from models import GeofenceZone
         import json
         from utils.geo import is_point_in_polygon
@@ -167,8 +164,6 @@ def global_face_login():
                 return False, 'Outside all Authorized Micro-Zones. GNSS Lock Failed.'
             except Exception as e:
                 return False, f'Micro-Zone validation error: {str(e)}'
-                
-        # If no strict micro-zones or department rules exist at all globally
         return True, ""
 
     file = request.files['image']
@@ -209,24 +204,17 @@ def global_face_login():
             
             matched_id = known_ids[best_match_index]
             matched_distance = float(face_distances[best_match_index])
-            
-            # Bias Tracking: Lighting Computation
             brightness = np.mean(unknown_image)
             lighting = "Normal"
             if brightness < 60: lighting = "Dim"
             elif brightness > 190: lighting = "Bright"
-            
-            # Re-Enrollment Triggers (Aging & Decay Detection)
-            # If distance is consistently hovering near failure (>0.45 threshold assuming 0.5 is cutoff)
             if matched_distance > (current_tolerance - 0.05):
                 drift_count = session.get('drift_count', 0) + 1
                 session['drift_count'] = drift_count
             else:
-                session.pop('drift_count', None) # reset if high confidence
+                session.pop('drift_count', None) 
                 
             session['pending_user_type_id'] = matched_id
-            
-            # Randomized Anti-Spoofing Challenge Generation
             import random
             possible_poses = ['left', 'right', 'up', 'down']
             random.shuffle(possible_poses)
@@ -359,7 +347,6 @@ def global_face_login():
 
     if current_step in ['left', 'right', 'up', 'down']:
         if pose == current_step:
-             # Pose matched, advance sequence
              if len(challenge_sequence) > 0:
                  challenge_sequence.pop(0)
                  session['challenge_sequence'] = challenge_sequence
@@ -367,7 +354,6 @@ def global_face_login():
              next_step, msg = get_next_step_msg()
              session['challenge_step'] = next_step
         else:
-             # Keep prompting current pose
              ratio = yaw if current_step in ['left', 'right'] else pitch
              msg = f"Turn face {current_step.upper()} (Ratio: {ratio:.2f})"
              

@@ -37,12 +37,10 @@ def load_directory_faces():
                     try:
                         encoding = pickle.loads(data)
                     except Exception:
-                        # Fallback: file might be AES-encrypted from before
                         try:
                             from utils.crypto import decrypt_data
                             decrypted_data = decrypt_data(data)
                             encoding = pickle.loads(decrypted_data)
-                            # Re-save as plain pickle so it works next time
                             with open(path, 'wb') as fw:
                                 pickle.dump(encoding, fw)
                             print(f"  - [{role.upper()}] Migrated encrypted PKL to plain: {name}")

@@ -86,9 +86,9 @@ class ClassSchedule(db.Model):
     subject = db.Column(db.String(150), nullable=False)
     faculty = db.Column(db.String(150), nullable=False)
     room = db.Column(db.String(100), nullable=False)
-    day_of_week = db.Column(db.Integer, nullable=False) # 0=Mon, 6=Sun
-    start_time = db.Column(db.String(20), nullable=False) # HH:MM
-    end_time = db.Column(db.String(20), nullable=False) # HH:MM
+    day_of_week = db.Column(db.Integer, nullable=False) 
+    start_time = db.Column(db.String(20), nullable=False) 
+    end_time = db.Column(db.String(20), nullable=False) 
 
 class AuditLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -148,8 +148,8 @@ class SystemSettings(db.Model):
 class FaceAccuracyLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
-    user_type = db.Column(db.String(50)) # 'student' or 'staff/admin'
+    user_type = db.Column(db.String(50)) #
     user_name = db.Column(db.String(150))
     euclidean_distance = db.Column(db.Float)
-    lighting_condition = db.Column(db.String(50)) # 'Dim', 'Normal', 'Bright'
+    lighting_condition = db.Column(db.String(50))
     camera_used = db.Column(db.String(100), default='Default')

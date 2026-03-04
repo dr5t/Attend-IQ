@@ -106,7 +106,6 @@ if __name__ == '__main__':
             print("[INFO] Initializing Face Cache on Startup...")
             refresh_face_cache()
             
-            # Start background offline-sync loop
             start_auto_sync_daemon(app)
             
     except Exception as e:

@@ -555,7 +555,6 @@ def manage_location():
             
             try:
                 import json
-                # Validate JSON parse
                 json.loads(coords)
                 new_zone = GeofenceZone(name=zone_name, zone_type=zone_type, coordinates_json=coords)
                 db.session.add(new_zone)
@@ -577,7 +576,6 @@ def manage_location():
         return redirect(url_for('admin.manage_location'))
         
     zones = GeofenceZone.query.all()
-    # Pass zones into the context
     return render_template('admin/location.html', zones=zones, api_key=os.environ.get('GOOGLE_MAPS_API_KEY', ''))
 
 @admin_bp.route('/rules', methods=['GET', 'POST'])
@@ -608,8 +606,6 @@ def manage_rules():
             rule.late_time = late_time
             rule.early_exit_time = early_exit
             rule.min_attendance_percent = min_att
-            
-            # Update Geo Limits if provided
             try:
                 if lat_str and lng_str:
                     rule.latitude = float(lat_str)
@@ -617,7 +613,7 @@ def manage_rules():
                 if radius_str:
                     rule.radius = float(radius_str)
             except ValueError:
-                pass # Default or prior values remain
+                pass 
 
             db.session.commit()
             flash(f'Rules for {dept_name} saved successfully.', 'success')
@@ -653,11 +649,7 @@ def emergency_dashboard():
     from datetime import datetime
     
     settings = SystemSettings.query.first()
-    
-    # Track who is present on campus today
     today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    
-    # Subquery to get latest access log per student
     latest_logs_subquery = db.session.query(
         AccessLog.student_name,
         db.func.max(AccessLog.timestamp).label('latest_time')
@@ -746,7 +738,6 @@ def export_emergency_list():
 @admin_bp.route('/sync', methods=['GET', 'POST'])
 @login_required
 def manual_sync():
-    """Manual trigger dashboard for checking the Offline Mode Queue"""
     if current_user.role not in ['Super Admin', 'IT Admin']:
         return "Access Denied", 403
         
@@ -758,14 +749,11 @@ def manual_sync():
         if action == 'sync_now':
             if has_internet_connection():
                 from flask import current_app
-                # Notice we explicitly pass the current app object into the sync algorithm
                 sync_offline_logs(current_app._get_current_object())
                 flash('Manual Cloud Sync triggered successfully!', 'success')
             else:
                 flash('Sync failed: No active internet connection detected.', 'danger')
         return redirect(url_for('admin.manual_sync'))
-        
-    # GET display
     offline_logs = AccessLog.query.filter_by(synced_to_cloud=False).order_by(AccessLog.timestamp.desc()).all()
     connected = has_internet_connection()
     
