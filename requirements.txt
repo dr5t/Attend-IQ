@@ -1,0 +1,10 @@
+Flask
+Flask-SQLAlchemy
+Flask-Login
+werkzeug
+face_recognition
+opencv-python
+numpy
+python-dotenv
+psutil==5.9.8
+cryptography

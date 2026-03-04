@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 mb-4">
+        <h3 class="neon-text mb-4">Manage System Users</h3>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="glass-card">
+            <div class="glass-header mb-3 text-info">Add New Admin/Staff</div>
+            <form action="{{ url_for('admin.add_user') }}" method="POST" enctype="multipart/form-data">
+                <div class="mb-3">
+                    <label class="text-white-50">Username</label>
+                    <input type="text" name="username" class="form-control bg-transparent text-white"
+                        style="border-color: rgba(255,255,255,0.2);" required>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Password</label>
+                    <div class="input-group">
+                        <input type="password" name="password" id="userPassword"
+                            class="form-control bg-transparent text-white" style="border-color: rgba(255,255,255,0.2);"
+                            required>
+                        <button class="btn btn-outline-secondary" type="button" id="toggleUserPassword">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Role</label>
+                    <select name="role" class="form-control bg-transparent text-white"
+                        style="border-color: rgba(255,255,255,0.2);">
+                        <option value="Faculty" class="text-dark">Faculty</option>
+                        <option value="Super Admin" class="text-dark">Super Admin</option>
+                        <option value="IT Admin" class="text-dark">IT Admin</option>
+                        <option value="Department Admin" class="text-dark">Department Admin</option>
+                        <option value="Proctor" class="text-dark">Proctor</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Face Photo</label>
+                    <input type="file" name="photo" class="form-control bg-transparent text-white"
+                        style="border-color: rgba(255,255,255,0.2);" accept="image/*">
+                </div>
+                <button type="submit" class="btn btn-info w-100 shadow-sm">Create User</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="glass-card">
+            <div class="glass-header mb-3 text-warning">Existing Users</div>
+            <div class="table-responsive">
+                <table class="table table-neon align-middle">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Username</th>
+                            <th>Role</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for user in users %}
+                        <tr>
+                            <td>#{{ user.id }}</td>
+                            <td class="fw-bold">{{ user.username }}</td>
+                            <td>
+                                <span
+                                    class="badge rounded-pill {{ 'bg-danger' if user.role == 'admin' else 'bg-success' }}">
+                                    {{ user.role }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('admin.edit_user', user_id=user.id) }}"
+                                    class="btn btn-sm btn-outline-warning me-2">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form action="{{ url_for('admin.delete_user', user_id=user.id) }}" method="POST"
+                                    class="d-inline" onsubmit="return confirm('Delete this user?');">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const toggleUserPassword = document.querySelector("#toggleUserPassword");
+    const userPassword = document.querySelector("#userPassword");
+
+    if (toggleUserPassword && userPassword) {
+        toggleUserPassword.addEventListener("click", function () {
+            const type = userPassword.getAttribute("type") === "password" ? "text" : "password";
+            userPassword.setAttribute("type", type);
+            this.querySelector('i').classList.toggle('bi-eye');
+            this.querySelector('i').classList.toggle('bi-eye-slash');
+        });
+    }
+</script>
+{% endblock %}

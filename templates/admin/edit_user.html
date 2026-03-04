@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">Edit User: {{ user.username }}</div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label>Username</label>
+                        <input type="text" name="username" class="form-control" value="{{ user.username }}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Password (Leave blank to keep current)</label>
+                        <input type="password" name="password" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Role</label>
+                        <select name="role" class="form-control">
+                            <option value="Faculty" {% if user.role=='Faculty' %}selected{% endif %}>Faculty</option>
+                            <option value="Super Admin" {% if user.role=='Super Admin' %}selected{% endif %}>Super Admin
+                            </option>
+                            <option value="IT Admin" {% if user.role=='IT Admin' %}selected{% endif %}>IT Admin</option>
+                            <option value="Department Admin" {% if user.role=='Department Admin' %}selected{% endif %}>
+                                Department Admin</option>
+                            <option value="Proctor" {% if user.role=='Proctor' %}selected{% endif %}>Proctor</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label>Update Face Photo</label>
+                        <input type="file" name="photo" class="form-control" accept="image/*">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Update User</button>
+                    <a href="{{ url_for('admin.manage_users') }}" class="btn btn-secondary">Cancel</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

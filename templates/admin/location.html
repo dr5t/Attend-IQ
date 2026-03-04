@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2 class="neon-text text-warning">Campus Location Settings</h2>
+        <p class="text-white-50">Set the geographical boundary where attendance marking is allowed.</p>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="glass-card p-4">
+            <form action="{{ url_for('admin.manage_location') }}" method="POST" id="polygonForm">
+                <input type="hidden" name="action" value="add" />
+                <input type="hidden" name="coordinates" id="coordinates" value="" />
+
+                <div class="mb-3">
+                    <label class="form-label text-info">Zone Details</label>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <input type="text" class="form-control bg-dark border-secondary text-white" id="zone_name"
+                                name="zone_name" placeholder="e.g. Science Lab 1" required>
+                        </div>
+                        <div class="col-md-6">
+                            <select class="form-select bg-dark border-secondary text-white" name="zone_type">
+                                <option value="Campus">Entire Campus</option>
+                                <option value="Building">Building</option>
+                                <option value="Classroom" selected>Classroom</option>
+                                <option value="Exam Hall">Exam Hall</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3 position-relative">
+                    <p class="text-white-50 small mb-1">Click the <i class="fas fa-draw-polygon"></i> <b>Polygon
+                            icon</b> on the map below, then click specifically on the building corners to draw the
+                        Micro-Zone. Close the shape by clicking the first dot.</p>
+                    <input id="pac-input" class="form-control bg-dark border-secondary text-white" type="text"
+                        placeholder="Search specific address to jump to"
+                        style="z-index: 1000; position: absolute; top: 35px; left: 10px; width: 300px;">
+                    <br>
+                    <div id="map" style="height: 500px; width: 100%; border-radius: 10px; border: 1px solid #0dcaf0;">
+                    </div>
+                </div>
+
+                <div class="text-center mt-3">
+                    <button type="submit" class="btn btn-warning fw-bold px-5" id="saveBtn" disabled>Save
+                        Micro-Zone</button>
+                    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-light ms-2">Cancel</a>
+                </div>
+            </form>
+        </div>
+
+        <!-- Existing Zones Table -->
+        <div class="glass-card p-4 mt-4">
+            <h4 class="text-info mb-3">Active Micro-Zones</h4>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Zone Name</th>
+                            <th>Type</th>
+                            <th>Points</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for zone in zones %}
+                        <tr>
+                            <td>{{ zone.name }}</td>
+                            <td><span class="badge bg-secondary">{{ zone.zone_type }}</span></td>
+                            <td>
+                                <!-- Quick preview of point count by counting JSON objects quickly via string manipulation, or rendering length -->
+                                {{ zone.coordinates_json.count('lat') }} Corners
+                            </td>
+                            <td>
+                                <form action="{{ url_for('admin.manage_location') }}" method="POST"
+                                    style="display:inline;">
+                                    <input type="hidden" name="action" value="delete" />
+                                    <input type="hidden" name="zone_id" value="{{ zone.id }}" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Delete this Micro-Zone?');"><i
+                                            class="fas fa-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center text-white-50">No Micro-Zones configured. The tracking
+                                platform will fail biometrics without zones.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if api_key %}
+<script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&libraries=places,drawing&callback=initMap" async
+    defer></script>
+<script>
+    let map;
+    let drawingManager;
+    let selectedShape;
+
+    const existingZones = [
+        {% for zone in zones %}
+    {
+        name: "{{ zone.name }}",
+            type: "{{ zone.zone_type }}",
+                polygonData: { { zone.coordinates_json | safe } }
+    },
+    {% endfor %}
+    ];
+
+    function initMap() {
+        let defaultCenter = { lat: 28.6139, lng: 77.2090 };
+        if (existingZones.length > 0 && existingZones[0].polygonData.length > 0) {
+            defaultCenter = existingZones[0].polygonData[0];
+        }
+
+        map = new google.maps.Map(document.getElementById("map"), {
+            zoom: 17,
+            center: defaultCenter,
+            mapTypeId: 'satellite'
+        });
+
+        existingZones.forEach(zone => {
+            const polygon = new google.maps.Polygon({
+                paths: zone.polygonData,
+                strokeColor: "#00FF00",
+                strokeOpacity: 0.8,
+                strokeWeight: 2,
+                fillColor: "#00FF00",
+                fillOpacity: 0.25,
+            });
+            polygon.setMap(map);
+
+            new google.maps.Marker({
+                position: zone.polygonData[0],
+                map: map,
+                label: {
+                    text: zone.name,
+                    color: '#FFF',
+                    fontSize: '14px',
+                    fontWeight: 'bold'
+                },
+                icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    scale: 0
+                }
+            });
+        });
+
+        drawingManager = new google.maps.drawing.DrawingManager({
+            drawingMode: null,
+            drawingControl: true,
+            drawingControlOptions: {
+                position: google.maps.ControlPosition.TOP_CENTER,
+                drawingModes: [
+                    google.maps.drawing.OverlayType.POLYGON
+                ],
+            },
+            polygonOptions: {
+                fillColor: "#FF0000",
+                fillOpacity: 0.5,
+                strokeWeight: 3,
+                clickable: false,
+                editable: false,
+                zIndex: 1,
+            },
+        });
+        drawingManager.setMap(map);
+
+        google.maps.event.addListener(drawingManager, 'polygoncomplete', function (polygon) {
+            if (selectedShape) {
+                selectedShape.setMap(null);
+            }
+            selectedShape = polygon;
+
+            drawingManager.setDrawingMode(null);
+
+            const path = polygon.getPath();
+            const coordinates = [];
+
+            for (let i = 0; i < path.getLength(); i++) {
+                const point = path.getAt(i);
+                coordinates.push({
+                    lat: point.lat(),
+                    lng: point.lng()
+                });
+            }
+
+            document.getElementById('coordinates').value = JSON.stringify(coordinates);
+            document.getElementById('saveBtn').disabled = false;
+        });
+
+        const input = document.getElementById("pac-input");
+        const searchBox = new google.maps.places.SearchBox(input);
+
+        input.style.display = "block";
+        map.controls[google.maps.ControlPosition.TOP_LEFT].push(input);
+
+        searchBox.addListener("places_changed", () => {
+            const places = searchBox.getPlaces();
+            if (places.length == 0) { return; }
+
+            const bounds = new google.maps.LatLngBounds();
+            places.forEach((place) => {
+                if (!place.geometry || !place.geometry.location) { return; }
+                if (place.geometry.viewport) {
+                    bounds.union(place.geometry.viewport);
+                } else {
+                    bounds.extend(place.geometry.location);
+                }
+            });
+            map.fitBounds(bounds);
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        document.getElementById('saveBtn').disabled = true;
+    });
+</script>
+{% else %}
+<div class="row mt-3">
+    <div class="col-md-12">
+        <div class="alert alert-danger text-center">
+            <strong>API Key Missing:</strong> Please configure `GOOGLE_MAPS_API_KEY` in your `.env` file to use the
+            interactive map.
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

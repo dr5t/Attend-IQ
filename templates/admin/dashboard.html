@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2>Admin Dashboard</h2>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-green text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-2" style="opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-success neon-text">Students</h3>
+                <p class="module-desc text-white-50">Manage Students & Attendance.</p>
+                <a href="{{ url_for('admin.manage_students') }}"
+                    class="btn btn-outline-success w-100 fw-bold mt-3">Manage</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-cyan text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-1" style="opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-info neon-text">Users</h3>
+                <p class="module-desc text-white-50">Add Admins & Staff.</p>
+                <a href="{{ url_for('admin.manage_users') }}" class="btn btn-outline-info w-100 fw-bold mt-3">Manage</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-teal text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #20c997, #198754); opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-light neon-text" style="color: #20c997 !important;">Leaves</h3>
+                <p class="module-desc text-white-50">Approve or Revoke Leaves.</p>
+                <a href="{{ url_for('admin.manage_leaves') }}"
+                    class="btn btn-outline-light w-100 fw-bold mt-3">Manage</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-green text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #198754, #ffc107); opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-success neon-text">Campus Map</h3>
+                <p class="module-desc text-white-50">Configure GPS Geofence.</p>
+                <a href="{{ url_for('admin.manage_location') }}"
+                    class="btn btn-outline-success w-100 fw-bold mt-3">Manage</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-blue text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #0d6efd, #0dcaf0); opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-primary neon-text">Rules Engine</h3>
+                <p class="module-desc text-white-50">Configure Dept Limits.</p>
+                <a href="{{ url_for('admin.manage_rules') }}"
+                    class="btn btn-outline-primary w-100 fw-bold mt-3">Manage</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card text-center h-100 position-relative overflow-hidden border border-info">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #0dcaf0, #6f42c1); opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-info neon-text">Data Privacy</h3>
+                <p class="module-desc text-white-50">View GDPR Procedures.</p>
+                <a href="{{ url_for('admin.privacy_policy') }}" class="btn btn-outline-info w-100 fw-bold mt-3">View
+                    Policy</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-purple text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #6f42c1 0%, #d63384 100%); opacity: 0.1; z-index: 0;"></div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-white neon-text">Logs</h3>
+                <p class="module-desc text-white-50">View system entry history.</p>
+                <a href="{{ url_for('admin.view_logs') }}" class="btn btn-outline-light w-100 fw-bold mt-3">View
+                    Logs</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-orange text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-3" style="opacity: 0.1; z-index: 0;">
+            </div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-warning neon-text">Analytics</h3>
+                <p class="module-desc text-white-50">Charts & Export Data.</p>
+                <a href="{{ url_for('analytics.dashboard') }}" class="btn btn-outline-warning w-100 fw-bold mt-3">View
+                    Analytics</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-red text-center h-100 position-relative overflow-hidden">
+            <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-3"
+                style="mix-blend-mode: color-burn; opacity: 0.2; z-index: 0;"></div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-danger neon-text">Intruders</h3>
+                <p class="module-desc text-white-50">View detected unknown faces.</p>
+                <a href="{{ url_for('admin.intruders') }}" class="btn btn-outline-danger w-100 fw-bold mt-3">View
+                    Alerts</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div
+            class="glass-card module-card module-red text-center h-100 position-relative overflow-hidden border border-danger">
+            <div class="position-absolute top-0 start-0 w-100 h-100"
+                style="background: linear-gradient(135deg, #dc3545 0%, #000 100%); opacity: 0.3; z-index: 0;"></div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-danger neon-text"><i class="bi bi-shield-lock-fill"></i> CRISIS</h3>
+                <p class="module-desc text-white-50">Manage Emergency State.</p>
+                <a href="{{ url_for('admin.emergency_dashboard') }}" class="btn btn-danger w-100 fw-bold mt-3">Enter</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-info text-center h-100 position-relative border border-info">
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-info neon-text"><i class="bi bi-calendar3"></i> Schedule</h3>
+                <p class="module-desc text-white-50">Manage Class Timetables.</p>
+                <a href="{{ url_for('admin.manage_timetable') }}"
+                    class="btn btn-outline-info w-100 fw-bold mt-3">View</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-primary text-center h-100 position-relative border border-primary">
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-primary neon-text"><i class="bi bi-cloud-arrow-up"></i> Cloud Sync</h3>
+                <p class="module-desc text-white-50">Offline queue management.</p>
+                <a href="{{ url_for('admin.manual_sync') }}" class="btn btn-outline-primary w-100 fw-bold mt-3">View
+                    Queue</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,155 @@
+from flask_sqlalchemy import SQLAlchemy
+from flask_login import UserMixin
+from datetime import datetime
+
+db = SQLAlchemy()
+
+role_permissions = db.Table('role_permissions',
+    db.Column('role_id', db.Integer, db.ForeignKey('role.id'), primary_key=True),
+    db.Column('permission_id', db.Integer, db.ForeignKey('permission.id'), primary_key=True)
+)
+
+class Role(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(50), unique=True, nullable=False)
+    permissions = db.relationship('Permission', secondary=role_permissions, lazy='subquery',
+        backref=db.backref('roles', lazy=True))
+
+class Permission(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), unique=True, nullable=False)
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(150), unique=True, nullable=False)
+    password_hash = db.Column(db.String(150), nullable=False)
+    role = db.Column(db.String(50), nullable=False) 
+    face_encoding_path = db.Column(db.String(255))
+    requires_reenrollment = db.Column(db.Boolean, default=False)
+
+    def get_id(self):
+        return f"u_{self.id}"
+
+    @property
+    def display_name(self):
+        return self.username
+
+    def has_permission(self, perm_name):
+        if self.role == 'Super Admin':
+            return True
+            
+        role_record = Role.query.filter_by(name=self.role).first()
+        if not role_record: return False
+        
+        for p in role_record.permissions:
+            if p.name == perm_name: return True
+        return False
+
+class Student(db.Model, UserMixin):
+    id = db.Column(db.Integer, primary_key=True)
+    erp_id = db.Column(db.String(50), unique=True, nullable=False)
+    password_hash = db.Column(db.String(150), nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    email = db.Column(db.String(150))
+    face_encoding_path = db.Column(db.String(255))
+    requires_reenrollment = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    department = db.Column(db.String(100))
+    parent_name = db.Column(db.String(150))
+    mobile_number = db.Column(db.String(20))
+    address = db.Column(db.String(255))
+    
+    def get_id(self):
+        return f"s_{self.id}"
+
+    @property
+    def display_name(self):
+        return self.name
+
+class AccessLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    student_name = db.Column(db.String(150)) 
+    role = db.Column(db.String(50)) 
+    status = db.Column(db.String(50)) 
+    snapshot_path = db.Column(db.String(255)) 
+    entry_type = db.Column(db.String(10), default='IN') 
+    attendance_flags = db.Column(db.String(255), default='') 
+    subject = db.Column(db.String(150))
+    faculty = db.Column(db.String(150))
+    room = db.Column(db.String(100))
+    synced_to_cloud = db.Column(db.Boolean, default=False)
+
+class ClassSchedule(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    department = db.Column(db.String(100), nullable=False)
+    subject = db.Column(db.String(150), nullable=False)
+    faculty = db.Column(db.String(150), nullable=False)
+    room = db.Column(db.String(100), nullable=False)
+    day_of_week = db.Column(db.Integer, nullable=False) # 0=Mon, 6=Sun
+    start_time = db.Column(db.String(20), nullable=False) # HH:MM
+    end_time = db.Column(db.String(20), nullable=False) # HH:MM
+
+class AuditLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    user_name = db.Column(db.String(150), nullable=False)
+    role = db.Column(db.String(50), nullable=False)
+    action = db.Column(db.String(150), nullable=False)
+    details = db.Column(db.Text)
+
+class Leave(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
+    start_date = db.Column(db.String(20), nullable=False)
+    end_date = db.Column(db.String(20), nullable=False)
+    reason = db.Column(db.String(255))
+    status = db.Column(db.String(20), default='Pending')
+    
+    student = db.relationship('Student', backref=db.backref('leaves', lazy=True, cascade="all, delete-orphan"))
+
+class Notification(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
+    message = db.Column(db.String(500), nullable=False)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    is_read = db.Column(db.Boolean, default=False)
+    sender_role = db.Column(db.String(50), default='System')
+
+    student = db.relationship('Student', backref=db.backref('notifications', lazy=True, cascade="all, delete-orphan"))
+
+class LocationSettings(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    radius = db.Column(db.Float, nullable=False, default=100.0)
+
+class GeofenceZone(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    zone_type = db.Column(db.String(50), default="Classroom")
+    coordinates_json = db.Column(db.Text, nullable=False)
+
+class DepartmentRule(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    department_name = db.Column(db.String(100), unique=True, nullable=False)
+    late_time = db.Column(db.String(20), default='09:15')
+    early_exit_time = db.Column(db.String(20), default='16:00')
+    min_attendance_percent = db.Column(db.Float, default=75.0)
+    latitude = db.Column(db.Float, nullable=True)
+    longitude = db.Column(db.Float, nullable=True)
+    radius = db.Column(db.Float, default=200.0)
+
+class SystemSettings(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    emergency_mode = db.Column(db.Boolean, default=False)
+    emergency_message = db.Column(db.String(500), default="EMERGENCY: Please follow emergency protocols immediately.")
+
+class FaceAccuracyLog(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    user_type = db.Column(db.String(50)) # 'student' or 'staff/admin'
+    user_name = db.Column(db.String(150))
+    euclidean_distance = db.Column(db.Float)
+    lighting_condition = db.Column(db.String(50)) # 'Dim', 'Normal', 'Bright'
+    camera_used = db.Column(db.String(100), default='Default')

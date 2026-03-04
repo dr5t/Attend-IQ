@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2>Student Dashboard</h2>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+
+    <div class="col-md-5 mb-4">
+        <div class="id-card-container">
+            <div class="virtual-id-card" onclick="this.classList.toggle('flipped')">
+
+                <div class="id-card-front">
+                    <div class="id-left-panel">
+                        <div class="id-photo-container">
+                            <img src="{{ url_for('auth.get_profile_photo', user_type='student', user_id=student.id) }}"
+                                class="id-photo" alt="Student Photo">
+                        </div>
+                        <div style="text-align: center;">
+                            <div class="id-name">{{ student.name }}</div>
+                            <div class="id-role">STUDENT</div>
+                        </div>
+                    </div>
+
+                    <div class="id-right-panel">
+                        <div class="id-header" style="margin-bottom: 5px; padding-bottom: 5px; text-align: left;">
+                            <span class="id-logo" style="font-size: 1rem;"> VIRTUAL ID</span>
+                        </div>
+
+                        <div class="id-info-grid">
+                            <div>
+                                <div class="id-label">ID Number</div>
+                                <div class="id-value">{{ student.erp_id }}</div>
+                            </div>
+                            <div>
+                                <div class="id-label">Department</div>
+                                <div class="id-value">{{ student.department or 'N/A' }}</div>
+                            </div>
+                            <div>
+                                <div class="id-label">Joined</div>
+                                <div class="id-value">{{ student.created_at.strftime('%d/%m/%Y') if student.created_at
+                                    else 'N/A' }}</div>
+                            </div>
+                            <div>
+                                <div class="id-label">Father's Name</div>
+                                <div class="id-value">{{ student.parent_name or 'N/A' }}</div>
+                            </div>
+                            <div style="grid-column: span 2;">
+                                <div class="id-label">Email</div>
+                                <div class="id-value text-break" style="font-size: 0.75rem;">{{ student.email or 'N/A'
+                                    }}</div>
+                            </div>
+                        </div>
+
+                        <div class="id-footer" style="text-align: right; margin-top: 5px;">
+                            AUTHORIZED<br>
+                            <div class="scan-line" style="width: 50%; margin-left: auto;"></div>
+                        </div>
+                    </div>
+                </div>
+
+
+                <div class="id-card-back">
+                    <div class="id-back-content">
+                        <div class="id-header">
+                            <span class="id-logo">EMERGENCY INFO</span>
+                        </div>
+
+                        <div class="qr-placeholder"
+                            style="display: flex; align-items: center; justify-content: center; color: black; font-weight: bold; font-size: 0.7rem;">
+                            QR CODE
+                        </div>
+
+                        <div class="contact-info">
+                            <div class="contact-row">
+                                <i class="bi bi-telephone text-info"></i>
+                                <span>{{ student.mobile_number or 'Not Provided' }}</span>
+                            </div>
+                            <div class="contact-row">
+                                <i class="bi bi-geo-alt text-danger"></i>
+                                <span>{{ student.address or 'Address not updated' }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <small class="text-white-50">Property of Dr-D's Institute</small>
+                            <br>
+                            <small class="text-white-50" style="font-size: 0.6rem;">If found, please return to admin
+                                office.</small>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <div class="col-md-5">
+        <div class="glass-card module-card module-cyan mb-4">
+            <div class="text-center">
+                <h3 class="module-title text-info neon-text">Actions</h3>
+                <p class="module-desc">Manage your student profile.</p>
+            </div>
+            <div class="mt-3">
+                <a href="{{ url_for('student.apply_leave') }}" class="btn btn-outline-info w-100 fw-bold py-3 mb-3">
+                    <i class="bi bi-calendar-minus"></i> Apply for Leave
+                </a>
+                <button class="btn btn-outline-light w-100 fw-bold py-3 mb-3" disabled>
+                    <i class="bi bi-journal-text"></i> View Attendance (Coming Soon)
+                </button>
+                <a href="{{ url_for('student.my_leaves') }}" class="btn btn-outline-warning w-100 fw-bold py-3">
+                    <i class="bi bi-clock-history"></i> Recent Leaves
+                </a>
+            </div>
+
+            {% if notifications %}
+            <div class="mt-4 border-top border-secondary pt-3">
+                <h4 class="text-warning"><i class="bi bi-bell"></i> Notice from Management</h4>
+                <div style="max-height: 200px; overflow-y: auto;">
+                    {% for notif in notifications %}
+                    <div class="alert alert-dark border-warning text-white p-2 mb-2" style="font-size: 0.9rem;">
+                        <strong>{{ notif.timestamp.strftime('%d/%m') }}:</strong> {{ notif.message }}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

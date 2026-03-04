@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="text-center mt-4">
+    <h2>Face Verification Required</h2>
+    <p>Please look at the camera to verify your identity.</p>
+
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <video id="video" width="100%" autoplay></video>
+                    <canvas id="canvas" style="display:none;"></canvas>
+                </div>
+                <div class="card-footer">
+                    <div class="mb-3 text-center bg-dark p-2 rounded border border-secondary">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="entry_type_fallback" id="entryInFallback"
+                                value="IN" checked>
+                            <label class="form-check-label text-success fw-bold" for="entryInFallback">Check IN</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="entry_type_fallback"
+                                id="entryOutFallback" value="OUT">
+                            <label class="form-check-label text-danger fw-bold" for="entryOutFallback">Check OUT</label>
+                        </div>
+                    </div>
+
+                    <button id="capture-btn" class="btn btn-primary w-100">Verify Face</button>
+                    <p id="status-msg" class="mt-2 text-center"></p>
+                    <div class="mt-2 text-center">
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-light w-100">Home</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const captureBtn = document.getElementById('capture-btn');
+    const statusMsg = document.getElementById('status-msg');
+    navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => { video.srcObject = stream; })
+        .catch(err => { console.error("Error accessing camera", err); });
+
+    captureBtn.addEventListener('click', () => {
+        statusMsg.innerText = "Verifying...";
+        const context = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob(blob => {
+            const formData = new FormData();
+            formData.append('image', blob, 'capture.jpg');
+
+            const entryType = document.querySelector('input[name="entry_type_fallback"]:checked').value;
+            formData.append('entry_type', entryType);
+
+            // Add Location Data
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    formData.append('latitude', pos.coords.latitude);
+                    formData.append('longitude', pos.coords.longitude);
+                    sendVerifyRequest(formData);
+                }, err => {
+                    statusMsg.innerText = "Location required to verify.";
+                    statusMsg.style.color = "red";
+                });
+            } else {
+                statusMsg.innerText = "Geolocation not supported.";
+                statusMsg.style.color = "red";
+            }
+        }, 'image/jpeg');
+    });
+
+    function sendVerifyRequest(formData) {
+        fetch("{{ url_for('student.check_face') }}", {
+            method: 'POST',
+            body: formData
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    statusMsg.innerText = "Verified! Redirecting...";
+                    statusMsg.style.color = "green";
+                    window.location.href = data.redirect;
+                } else if (data.status === 'fallback') {
+                    statusMsg.innerText = "Too many failed attempts. Redirecting to password login...";
+                    window.location.href = data.redirect;
+                } else {
+                    statusMsg.innerText = "Verification Failed. Attempt " + data.attempts + "/3";
+                    statusMsg.style.color = "red";
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                statusMsg.innerText = "Server Error";
+            });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row glass-card">
+    <div class="col-md-12">
+        <h2 class="text-white mb-4">My Leave Applications</h2>
+
+        {% if leaves %}
+        <div class="table-responsive">
+            <table class="table table-dark table-borderless table-striped">
+                <thead>
+                    <tr>
+                        <th>Start Date</th>
+                        <th>End Date</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for leave in leaves %}
+                    <tr>
+                        <td>{{ leave.start_date }}</td>
+                        <td>{{ leave.end_date }}</td>
+                        <td>{{ leave.reason }}</td>
+                        <td>
+                            <span
+                                class="badge bg-{{ 'success' if leave.status == 'Approved' else 'danger' if leave.status == 'Rejected' else 'warning' }}">
+                                {{ leave.status }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if leave.status in ['Pending', 'Approved'] %}
+                            <a href="{{ url_for('student.revoke_leave', leave_id=leave.id, next_page='my_leaves') }}"
+                                class="btn btn-sm btn-outline-danger"
+                                onclick="return confirm('Revoke this leave application?')">
+                                Revoke
+                            </a>
+                            {% else %}
+                            <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-white-50">You have no leave applications.</p>
+        {% endif %}
+
+        <div class="mt-4">
+            <a href="{{ url_for('student.dashboard') }}" class="btn btn-outline-light">
+                <i class="bi bi-arrow-left"></i> Back to Dashboard
+            </a>
+            <a href="{{ url_for('student.apply_leave') }}" class="btn btn-info">
+                <i class="bi bi-plus-lg"></i> Apply New Leave
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

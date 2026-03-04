@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12 text-center text-danger">
+        <h1><i class="bi bi-shield-lock-fill"></i> CRISIS MANAGEMENT CENTER</h1>
+        <p class="text-white-50">Authorized Personnel Only. Actions taken here broadcast globally.</p>
+    </div>
+</div>
+
+<div class="row justify-content-center mb-4">
+    <div class="col-md-8">
+        <div class="card {% if settings.emergency_mode %}bg-danger{% else %}bg-dark{% endif %} border-danger mb-3">
+            <div class="card-header text-white fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-broadcast"></i> Global Emergency Override</span>
+                <span
+                    class="badge {% if settings.emergency_mode %}bg-light text-danger{% else %}bg-secondary{% endif %} fs-6">
+                    STATUS: {{ 'ACTIVE' if settings.emergency_mode else 'STANDBY' }}
+                </span>
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('admin.toggle_emergency') }}" method="POST">
+                    {% if not settings.emergency_mode %}
+                    <div class="mb-3">
+                        <label class="form-label text-warning fw-bold">Emergency Broadcast Message</label>
+                        <input type="text" name="emergency_message"
+                            class="form-control bg-dark border-danger text-white fs-5"
+                            value="EMERGENCY: Please evacuate the campus immediately." required>
+                    </div>
+                    <input type="hidden" name="action" value="enable">
+                    <button type="submit" class="btn btn-danger btn-lg w-100 fw-bold"
+                        onclick="return confirm('CRITICAL WARNING: This will immediately lock all attendance scanners globally and broadcast this message to all logged-in users. Proceed?');">
+                        <i class="bi bi-power"></i> INITIATE EMERGENCY LOCKDOWN
+                    </button>
+                    {% else %}
+                    <input type="hidden" name="action" value="disable">
+                    <p class="text-white fs-5 text-center mb-4">System is currently locked. Attendance scans are frozen
+                        globally.</p>
+                    <button type="submit" class="btn btn-success btn-lg w-100 fw-bold"
+                        onclick="return confirm('Are you sure the crisis is over? This will resume normal campus operations.');">
+                        <i class="bi bi-check-circle-fill"></i> DEACTIVATE EMERGENCY MODE
+                    </button>
+                    {% endif %}
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="glass-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="text-white m-0">
+                    <i class="bi bi-people-fill"></i> Currently on Campus <span class="badge bg-warning text-dark">{{
+                        present_logs|length }}</span>
+                </h3>
+                <a href="{{ url_for('admin.export_emergency_list') }}" class="btn btn-warning fw-bold">
+                    <i class="bi bi-download"></i> Export Roster (CSV)
+                </a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-dark table-striped table-hover mt-3 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Student ID / Name</th>
+                            <th>Role</th>
+                            <th>Current Status</th>
+                            <th>Last Check-In Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in present_logs %}
+                        <tr>
+                            <td class="fw-bold">{{ log.student_name }}</td>
+                            <td><span class="badge bg-secondary">{{ log.role }}</span></td>
+                            <td><span class="badge bg-success">Present</span></td>
+                            <td class="text-white-50">{{ log.timestamp.strftime('%Y-%m-%d %I:%M:%S %p') }}</td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="4" class="text-center text-muted">No students currently logged as physically
+                                present today.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

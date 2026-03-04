@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>System Logs & Role Analytics</h3>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="glass-card module-card module-cyan text-center border border-info h-100 p-3">
+            <h5 class="text-info neon-text mb-0">Students</h5>
+            <p class="text-white-50 small mb-2">Check-ins Today</p>
+            <h2 class="text-white display-5 fw-bold">{{ role_counts['Student'] }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass-card module-card module-green text-center border border-success h-100 p-3">
+            <h5 class="text-success neon-text mb-0">Staff</h5>
+            <p class="text-white-50 small mb-2">Check-ins Today</p>
+            <h2 class="text-white display-5 fw-bold">{{ role_counts['Staff'] }}</h2>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="glass-card module-card module-purple text-center border border-danger h-100 p-3">
+            <h5 class="text-danger neon-text mb-0">Admins</h5>
+            <p class="text-white-50 small mb-2">System Logins Today</p>
+            <h2 class="text-white display-5 fw-bold">{{ role_counts['Admin'] }}</h2>
+        </div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-3" id="logTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-bold text-primary" id="access-tab" data-bs-toggle="tab"
+            data-bs-target="#access" type="button" role="tab">🔑 Access Logs</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold text-warning" id="audit-tab" data-bs-toggle="tab" data-bs-target="#audit"
+            type="button" role="tab">🛡️ Audit Logs</button>
+    </li>
+</ul>
+
+<div class="tab-content" id="logTabsContent">
+    <!-- Access Logs Tab -->
+    <div class="tab-pane fade show active" id="access" role="tabpanel">
+        <div class="table-responsive bg-white rounded shadow-sm">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in access_logs %}
+                    <tr class="{{ 'table-danger' if log.status == 'Unauthorized' else '' }}">
+                        <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else 'N/A' }}</td>
+                        <td class="fw-bold">{{ log.student_name }}</td>
+                        <td><span class="badge bg-secondary">{{ log.role }}</span></td>
+                        <td>{{ log.entry_type }}</td>
+                        <td>
+                            {% if log.status == 'Unauthorized' %}
+                            <span class="badge bg-danger">Failed</span>
+                            {% else %}
+                            <span class="badge bg-success">Success</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No recent access logs found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Audit Logs Tab -->
+    <div class="tab-pane fade" id="audit" role="tabpanel">
+        <div class="table-responsive bg-white rounded shadow-sm">
+            <table class="table table-hover mb-0">
+                <thead class="table-secondary">
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Admin User</th>
+                        <th>Role</th>
+                        <th>Action Undertaken</th>
+                        <th>Context/Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in audit_logs %}
+                    <tr>
+                        <td class="text-muted">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') if log.timestamp else
+                            'N/A' }}</td>
+                        <td class="fw-bold text-primary">{{ log.user_name }}</td>
+                        <td><span class="badge bg-dark">{{ log.role }}</span></td>
+                        <td class="fw-bold">{{ log.action }}</td>
+                        <td class="small text-muted">{{ log.details or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">No audit logs recorded yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

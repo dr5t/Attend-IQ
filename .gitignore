@@ -1,0 +1,41 @@
+# ===== SECRETS & CREDENTIALS =====
+.env
+
+# ===== VIRTUAL ENVIRONMENT =====
+.venv/
+venv/
+env/
+
+# ===== DATABASE FILES =====
+*.db
+instance/
+
+# ===== BIOMETRIC DATA (SENSITIVE) =====
+authorized_faces/admin/*.pkl
+authorized_faces/staff/*.pkl
+authorized_faces/student/*.pkl
+
+# ===== INTRUDER CAPTURES =====
+intruders/
+intruder_captures/
+
+# ===== LOGS =====
+logs/
+
+# ===== PYTHON CACHE =====
+__pycache__/
+routes/__pycache__/
+utils/__pycache__/
+*.pyc
+*.pyo
+
+# ===== OS FILES =====
+.DS_Store
+Thumbs.db
+
+# ===== BACKUP FILES =====
+*.bak
+
+# ===== IDE =====
+.vscode/
+.idea/

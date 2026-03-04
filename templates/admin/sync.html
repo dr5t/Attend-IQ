@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="neon-text"><i class="bi bi-cloud-arrow-up"></i> Offline Sync Queue</h2>
+
+            <form action="{{ url_for('admin.manual_sync') }}" method="POST" style="display:inline;">
+                <input type="hidden" name="action" value="sync_now">
+                <button type="submit"
+                    class="btn btn-primary btn-lg pulse-btn {{ 'disabled' if not is_connected else '' }}">
+                    <i class="bi bi-arrow-repeat"></i> Push to Cloud
+                </button>
+            </form>
+        </div>
+
+        <div class="alert {{ 'alert-success' if is_connected else 'alert-danger' }}">
+            {% if is_connected %}
+            <strong><i class="bi bi-wifi"></i> Edge Network Online:</strong> The background daemon will actively flush
+            this queue every 60 seconds if logs exist.
+            {% else %}
+            <strong><i class="bi bi-wifi-off"></i> Campus Network Offline:</strong> The system is currently running in
+            full Edge Mode. Facial biometrics and attendance marking will continue to work perfectly. Logs will securely
+            queue here until the internet is restored.
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-info text-center h-100 position-relative border border-info">
+            <div style="position: relative; z-index: 1;">
+                <h1 class="display-3 text-white fw-bold">{{ pending_logs|length }}</h1>
+                <p class="module-desc text-white-50">Pending Offline Logs</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-9 mb-4">
+        <div class="glass-card table-responsive h-100">
+            <table class="table table-dark table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Time Captured (Offline)</th>
+                        <th>Student Name</th>
+                        <th>Status</th>
+                        <th>Subject/Room</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for l in pending_logs %}
+                    <tr>
+                        <td>{{ l.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                        <td>{{ l.student_name }}</td>
+                        <td><span class="badge bg-{{ 'success' if l.status == 'Authorized' else 'warning' }}">{{
+                                l.status }}</span></td>
+                        <td>{{ l.subject or 'General' }} - {{ l.room or 'Campus' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-white-50 py-4">
+                            <i class="bi bi-check-circle text-success" style="font-size: 2rem;"></i><br>
+                            Sync Queue is completely empty. All logs are happily living in the cloud.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

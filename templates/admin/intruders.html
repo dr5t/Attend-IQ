@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2>Intruder Alerts</h2>
+        <p class="text-muted">Detected Unknown Faces</p>
+    </div>
+</div>
+
+<div class="row">
+    {% if intruders %}
+    {% for intruder in intruders %}
+    <div class="col-md-3 mb-4"
+        style="--delay: {{ loop.index0 * 0.1 }}s; animation: fadeInUp 0.5s ease-out forwards; animation-delay: var(--delay); opacity: 0;">
+        <div class="glass-card p-0 overflow-hidden h-100 position-relative">
+            <div class="position-absolute top-0 end-0 p-2">
+                <span class="badge bg-danger">Intruder</span>
+            </div>
+            <img src="{{ url_for('admin.get_intruder_image', filename=intruder.filename) }}" class="card-img-top"
+                alt="Intruder Image" style="height: 200px; object-fit: cover;">
+            <div class="p-3">
+                <p class="mb-1 text-info"><i class="bi bi-calendar3"></i> {{ intruder.date }}</p>
+                <p class="mb-0 text-warning"><i class="bi bi-clock"></i> {{ intruder.time }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="col-md-12 text-center">
+        <div class="glass-card text-center p-5">
+            <h4 class="text-muted">No intruder alerts detected yet. Safe & Secure!</h4>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

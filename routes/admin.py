@@ -1,0 +1,772 @@
+from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask_login import login_required, current_user
+from werkzeug.security import generate_password_hash
+import os
+import zipfile
+import shutil
+import tempfile
+from werkzeug.utils import secure_filename
+from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule
+from utils.logger import log_to_db, log_audit
+from utils.face_handler import save_face_encoding
+from config import TOLERANCE
+
+admin_bp = Blueprint('admin', __name__)
+
+@admin_bp.route('/dashboard')
+@login_required
+def dashboard():
+    if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
+
+        return "Access Denied", 403
+    return render_template('admin/dashboard.html')
+@admin_bp.route('/users')
+@login_required
+def manage_users():
+    if not current_user.has_permission('view_users'):
+
+        return "Access Denied", 403
+    users = User.query.all()
+    return render_template('admin/users.html', users=users)
+
+@admin_bp.route('/users/add', methods=['POST'])
+@login_required
+def add_user():
+    if not current_user.has_permission('view_users'):
+
+        return "Access Denied", 403
+    
+    username = request.form.get('username')
+    password = request.form.get('password')
+    role = request.form.get('role', 'staff')
+
+    if User.query.filter_by(username=username).first():
+        flash('Username not available or taken, try different username. If facing any issue please contact owner or management.')
+        return redirect(url_for('admin.manage_users'))
+    photo_path = None
+    file = request.files.get('photo')
+    if file and file.filename != '':
+         filename = secure_filename(f"{role}_{username}.jpg")
+         temp_path = os.path.join(tempfile.gettempdir(), filename)
+         file.save(temp_path)
+         
+         target_folder = 'admin' if 'Admin' in role else 'staff'
+         pkl_path = save_face_encoding(temp_path, target_folder, f"{role}_{username}")
+         
+         if not pkl_path:
+             flash('No face detected in photo. User not created.')
+             return redirect(url_for('admin.manage_users'))
+             
+         photo_path = pkl_path
+
+
+    new_user = User(
+        username=username.strip(), 
+        password_hash=generate_password_hash(password.strip()), 
+        role=role,
+        face_encoding_path=photo_path
+    )
+    db.session.add(new_user)
+    db.session.commit()
+    
+    try:
+        from routes.smart_login import refresh_face_cache
+        refresh_face_cache()
+    except Exception as e:
+        print(f"Cache update failed: {e}")
+        
+    log_audit(current_user.username, current_user.role, f"Created User: {username} ({role})")
+    flash('User added successfully.')
+    return redirect(url_for('admin.manage_users'))
+
+@admin_bp.route('/users/delete/<int:user_id>', methods=['POST'])
+@login_required
+def delete_user(user_id):
+    if not current_user.has_permission('view_users'):
+
+        return "Access Denied", 403
+    
+    user = User.query.get(user_id)
+    if user:
+        db.session.delete(user)
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Deleted User: {user.username}")
+        flash('User deleted.')
+    return redirect(url_for('admin.manage_users'))
+
+@admin_bp.route('/users/edit/<int:user_id>', methods=['GET', 'POST'])
+@login_required
+def edit_user(user_id):
+    if not current_user.has_permission('view_users'):
+
+        return "Access Denied", 403
+    
+    user = User.query.get_or_404(user_id)
+    
+    if request.method == 'POST':
+        username = request.form.get('username')
+        password = request.form.get('password')
+        role = request.form.get('role')
+        existing_user = User.query.filter_by(username=username).first()
+        if existing_user and existing_user.id != user.id:
+             flash('Username not available or taken, try different username. If facing any issue please contact owner or management.')
+             return redirect(url_for('admin.manage_users'))
+
+        user.username = username
+        user.role = role
+        if password: 
+            user.password_hash = generate_password_hash(password)
+        file = request.files.get('photo')
+        if file and file.filename != '':
+             if user.face_encoding_path and os.path.exists(user.face_encoding_path):
+                 try:
+                     os.remove(user.face_encoding_path)
+                 except:
+                     pass
+             
+             filename = secure_filename(f"{role}_{username}.jpg")
+             temp_path = os.path.join(tempfile.gettempdir(), filename)
+             file.save(temp_path)
+             
+             target_folder = 'admin' if 'Admin' in role else 'staff'
+             pkl_path = save_face_encoding(temp_path, target_folder, f"{role}_{username}")
+             
+             if pkl_path:
+                 user.face_encoding_path = pkl_path
+             else:
+                 flash('Upload skipped. No face detected in the updated photo.')
+ 
+            
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Updated User: {username}")
+        flash('User updated successfully.')
+        return redirect(url_for('admin.manage_users'))
+        
+    return render_template('admin/edit_user.html', user=user)
+
+@admin_bp.route('/timetable', methods=['GET', 'POST'])
+@login_required
+def manage_timetable():
+    if current_user.role not in ['Super Admin', 'Department Admin', 'IT Admin']:
+        return "Access Denied", 403
+        
+    from models import ClassSchedule, DepartmentRule
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add':
+            dept = request.form.get('department')
+            subj = request.form.get('subject')
+            fac = request.form.get('faculty')
+            room = request.form.get('room')
+            day = int(request.form.get('day_of_week'))
+            st = request.form.get('start_time')
+            et = request.form.get('end_time')
+            
+            new_class = ClassSchedule(
+                department=dept, subject=subj, faculty=fac,
+                room=room, day_of_week=day, start_time=st, end_time=et
+            )
+            db.session.add(new_class)
+            db.session.commit()
+            flash('Class schedule added successfully.', 'success')
+            
+        elif action == 'delete':
+            class_id = request.form.get('class_id')
+            c = ClassSchedule.query.get(class_id)
+            if c:
+                db.session.delete(c)
+                db.session.commit()
+                flash('Class schedule deleted.', 'success')
+                
+        return redirect(url_for('admin.manage_timetable'))
+        
+    depts = [r.department_name for r in DepartmentRule.query.all()]
+    if not depts: depts = ["General", "BCA", "BBA", "B.Tech"]
+        
+    schedules = ClassSchedule.query.order_by(ClassSchedule.day_of_week, ClassSchedule.start_time).all()
+    return render_template('admin/timetable.html', schedules=schedules, departments=depts)
+
+@admin_bp.route('/students')
+@login_required
+def manage_students():
+    if not current_user.has_permission('view_students'):
+
+        return "Access Denied", 403
+    students = Student.query.all()
+    return render_template('admin/students.html', students=students)
+
+@admin_bp.route('/students/add', methods=['POST'])
+@login_required
+def add_student():
+    if not current_user.has_permission('view_students'):
+
+        return "Access Denied", 403
+    
+    name = request.form.get('name')
+    email = request.form.get('email')
+    erp_id = request.form.get('erp_id') 
+    password = request.form.get('password') 
+    if Student.query.filter_by(erp_id=erp_id).first():
+        flash('ERP ID not available or taken, try different ID. If facing any issue please contact owner or management.')
+        return redirect(url_for('admin.manage_students'))
+    if 'photo' not in request.files:
+        flash('No photo uploaded')
+        return redirect(url_for('admin.manage_students'))
+    
+    file = request.files['photo']
+    if file.filename == '':
+        flash('No photo selected')
+        return redirect(url_for('admin.manage_students'))
+
+    if file:
+        filename = secure_filename(f"{name}_erp{erp_id}.jpg")
+        temp_path = os.path.join(tempfile.gettempdir(), filename)
+        file.save(temp_path) 
+        
+        pkl_path = save_face_encoding(temp_path, "student", f"{name}_erp{erp_id}")
+        if not pkl_path:
+            flash('No face detected in photo. Registration failed.', 'error')
+            return redirect(url_for('admin.manage_students'))
+            
+        new_student = Student(
+            name=name.strip(), 
+            email=email, 
+            erp_id=erp_id.strip(),
+            password_hash=generate_password_hash(password.strip()),
+            face_encoding_path=pkl_path,
+            department=request.form.get('department'),
+            parent_name=request.form.get('parent_name'),
+            mobile_number=request.form.get('mobile_number'),
+            address=request.form.get('address')
+        )
+        db.session.add(new_student)
+        try:
+            from routes.smart_login import refresh_face_cache
+            refresh_face_cache()
+        except:
+             pass
+             
+        log_audit(current_user.username, current_user.role, f"Created Student: {name} ({erp_id})")
+        flash('Student added. Face recognition updated.')
+    
+    return redirect(url_for('admin.manage_students'))
+
+@admin_bp.route('/students/bulk_add', methods=['POST'])
+@login_required
+def bulk_add_students():
+    if not current_user.has_permission('view_students'):
+
+        return "Access Denied", 403
+        
+    if 'zipfile' not in request.files:
+        flash('No ZIP file uploaded', 'error')
+        return redirect(url_for('admin.manage_students'))
+        
+    file = request.files['zipfile']
+    if file.filename == '':
+        flash('No file selected', 'error')
+        return redirect(url_for('admin.manage_students'))
+        
+    if not file.filename.lower().endswith('.zip'):
+        flash('Invalid file format. Please upload a .zip file.', 'error')
+        return redirect(url_for('admin.manage_students'))
+        
+    success_count = 0
+    failure_count = 0
+    fail_reasons = []
+    
+    with tempfile.TemporaryDirectory() as temp_dir:
+        zip_path = os.path.join(temp_dir, secure_filename(file.filename))
+        file.save(zip_path)
+        
+        try:
+            with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+                zip_ref.extractall(temp_dir)
+        except zipfile.BadZipFile:
+            flash('The uploaded file is not a valid ZIP archive.', 'error')
+            return redirect(url_for('admin.manage_students'))
+            
+        student_dir = os.path.join("authorized_faces", "student")
+        if not os.path.exists(student_dir):
+            os.makedirs(student_dir)
+            
+        def process_directory(directory):
+            nonlocal success_count, failure_count
+            for item in os.listdir(directory):
+                item_path = os.path.join(directory, item)
+                
+                if os.path.isdir(item_path):
+                     process_directory(item_path)
+                     continue
+                     
+                if not item.lower().endswith(('.png', '.jpg', '.jpeg')):
+                    continue
+                base_name = os.path.splitext(item)[0]
+                parts = base_name.split('-')
+                
+                if len(parts) < 2:
+                     failure_count += 1
+                     fail_reasons.append(f"{item}: Invalid format (needs ERP-Name)")
+                     continue
+                     
+                erp_id = parts[0].strip()
+                name = parts[1].strip()
+                dept = parts[2].strip() if len(parts) >= 3 else "General"
+                if Student.query.filter_by(erp_id=erp_id).first():
+                    failure_count += 1
+                    fail_reasons.append(f"{erp_id}: ERP ID already registered")
+                    continue
+                identifier = f"{name}_erp{erp_id}"
+                pkl_path = save_face_encoding(item_path, "student", identifier)
+                
+                if not pkl_path:
+                     failure_count += 1
+                     fail_reasons.append(f"{item}: No face detected")
+                     continue
+                new_student = Student(
+                    name=name,
+                    erp_id=erp_id,
+                    department=dept,
+                    password_hash=generate_password_hash(erp_id),
+                    face_encoding_path=pkl_path
+                )
+                db.session.add(new_student)
+                success_count += 1
+        process_directory(temp_dir)
+        db.session.commit()
+    if success_count > 0:
+         try:
+             from routes.smart_login import refresh_face_cache
+             refresh_face_cache()
+         except: pass
+         log_audit(current_user.username, current_user.role, f"Bulk Enrolled {success_count} students from ZIP")
+         
+    if failure_count > 0:
+         flash(f'Success: {success_count}. Failed: {failure_count}. Check reasons below.', 'warning')
+         for r in fail_reasons[:5]: 
+             flash(f'Failed File: {r}', 'danger')
+         if len(fail_reasons) > 5:
+             flash(f'... and {len(fail_reasons) - 5} more failures.', 'danger')
+    elif success_count > 0:
+         flash(f'Successfully enrolled {success_count} students!', 'success')
+    else:
+         flash('No valid images found in the ZIP archive matching the required naming pattern.', 'info')
+         
+    return redirect(url_for('admin.manage_students'))
+
+@admin_bp.route('/students/delete/<int:student_id>', methods=['POST'])
+@login_required
+def delete_student(student_id):
+    if not current_user.has_permission('view_students'):
+
+        return "Access Denied", 403
+    
+    student = Student.query.get(student_id)
+    if student:
+        if student.face_encoding_path and os.path.exists(student.face_encoding_path):
+            try:
+                os.remove(student.face_encoding_path)
+            except:
+                pass
+        db.session.delete(student)
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Deleted Student: {student.name}")
+        flash('Student deleted.')
+    return redirect(url_for('admin.manage_students'))
+@admin_bp.route('/logs')
+@login_required
+def view_logs():
+    if not current_user.has_permission('view_logs'):
+        return "Access Denied", 403
+    
+    from models import AccessLog, AuditLog
+    from datetime import datetime, date
+    
+    today_start = datetime.combine(date.today(), datetime.min.time())
+    
+    role_counts = {
+        'Student': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role == 'student', AccessLog.entry_type == 'IN').count(),
+        'Staff': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role == 'staff', AccessLog.entry_type == 'IN').count(),
+        'Admin': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role.in_(['admin', 'Super Admin', 'IT Admin', 'Department Admin']), AccessLog.entry_type == 'IN').count()
+    }
+    
+    access_logs = AccessLog.query.order_by(AccessLog.timestamp.desc()).limit(100).all()
+    audit_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(100).all()
+    
+    return render_template('admin/logs.html', access_logs=access_logs, audit_logs=audit_logs, role_counts=role_counts)
+
+from models import Leave, Notification
+
+@admin_bp.route('/leaves')
+@login_required
+def manage_leaves():
+    if not current_user.has_permission('manage_department'):
+
+        return "Access Denied", 403
+    
+    leaves = Leave.query.order_by(Leave.id.desc()).all()
+    return render_template('admin/leaves.html', leaves=leaves)
+
+@admin_bp.route('/leaves/update/<int:leave_id>/<string:status>')
+@login_required
+def update_leave_status(leave_id, status):
+    if not current_user.has_permission('manage_department'):
+
+        return "Access Denied", 403
+        
+    leave = Leave.query.get_or_404(leave_id)
+    if status in ['Approved', 'Rejected']:
+        leave.status = status
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Leave {status}: {leave.student.name}")
+        flash(f'Leave {status}.')
+    
+    return redirect(url_for('admin.manage_leaves'))
+
+@admin_bp.route('/leaves/revoke/<int:leave_id>', methods=['POST'])
+@login_required
+def revoke_leave(leave_id):
+    if not current_user.has_permission('manage_department'):
+
+        return "Access Denied", 403
+        
+    reason = request.form.get('revocation_reason')
+    leave = Leave.query.get_or_404(leave_id)
+    
+    if leave.status == 'Approved':
+        leave.status = 'Revoked'
+       
+        notif = Notification(
+            student_id=leave.student_id,
+            message=f"NOTICE FROM MANAGEMENT: Your leave (Start: {leave.start_date}) has been REVOKED. Reason: {reason}",
+            sender_role='Admin'
+        )
+        db.session.add(notif)
+        db.session.commit()
+        
+        log_audit(current_user.username, current_user.role, f"Revoked Leave for: {leave.student.name}")
+        flash('Leave revoked and student notified.')
+        
+    return redirect(url_for('admin.manage_leaves'))
+
+@admin_bp.route('/leaves/delete/<int:leave_id>', methods=['POST'])
+@login_required
+def delete_leave(leave_id):
+    if current_user.role not in ['Super Admin', 'Department Admin', 'IT Admin']:
+        return "Access Denied: Admins only", 403
+        
+    leave = Leave.query.get_or_404(leave_id)
+    student_name = leave.student.name
+    date = leave.start_date
+    db.session.delete(leave)
+    db.session.commit()
+    
+    log_audit(current_user.username, current_user.role, f"Permanently Deleted Leave: {student_name} ({date})")
+    flash('Leave record permanently deleted.')
+    return redirect(url_for('admin.manage_leaves'))
+
+@admin_bp.route('/leaves/bulk_delete', methods=['POST'])
+@login_required
+def bulk_delete_leaves():
+    if current_user.role not in ['Super Admin', 'Department Admin', 'IT Admin']:
+        return "Access Denied: Admins only", 403
+        
+    from models import Student
+    delete_type = request.form.get('delete_type')
+    delete_value = request.form.get('delete_value')
+    
+    count = 0
+    if delete_type == 'student':
+        leaves = Leave.query.join(Student).filter(Student.erp_id == delete_value).all()
+        for l in leaves:
+            db.session.delete(l)
+            count += 1
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Bulk Deleted {count} Leaves for Student ERP: {delete_value}")
+        flash(f'Permanently deleted {count} leave records for student ERP {delete_value}.')
+        
+    elif delete_type == 'department':
+        leaves = Leave.query.join(Student).filter(Student.department == delete_value).all()
+        for l in leaves:
+            db.session.delete(l)
+            count += 1
+        db.session.commit()
+        log_audit(current_user.username, current_user.role, f"Bulk Deleted {count} Leaves for Department: {delete_value}")
+        flash(f'Permanently deleted {count} leave records for department {delete_value}.')
+        
+    return redirect(url_for('admin.manage_leaves'))
+@admin_bp.route('/intruders')
+@login_required
+def intruders():
+    if not current_user.has_permission('view_logs'):
+
+        return "Access Denied", 403
+    
+    intruder_files = []
+    intruders_dir = "intruders"
+    
+    if os.path.exists(intruders_dir):
+        files = sorted(os.listdir(intruders_dir), reverse=True)
+        for f in files:
+            if f.startswith('intruder_') and f.endswith('.jpg'):
+                try:
+                    timestamp = int(f.split('_')[1].split('.')[0])
+                    from datetime import datetime
+                    dt = datetime.fromtimestamp(timestamp)
+                    intruder_files.append({
+                        'filename': f,
+                        'date': dt.strftime('%Y-%m-%d'),
+                        'time': dt.strftime('%H:%M:%S')
+                    })
+                except:
+                    pass
+                    
+    return render_template('admin/intruders.html', intruders=intruder_files)
+
+from flask import send_from_directory
+
+@admin_bp.route('/intruders/image/<filename>')
+@login_required
+def get_intruder_image(filename):
+    if not current_user.has_permission('view_logs'):
+
+        return "Access Denied", 403
+    return send_from_directory(os.path.abspath("intruders"), filename)
+
+@admin_bp.route('/location', methods=['GET', 'POST'])
+@login_required
+def manage_location():
+    if not current_user.has_permission('system_config'):
+        return "Access Denied", 403
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add':
+            zone_name = request.form.get('zone_name')
+            zone_type = request.form.get('zone_type', 'Classroom')
+            coords = request.form.get('coordinates')
+            
+            if not zone_name or not coords:
+                flash('Zone Name and Polygon Coordinates are required.', 'error')
+                return redirect(url_for('admin.manage_location'))
+            
+            try:
+                import json
+                # Validate JSON parse
+                json.loads(coords)
+                new_zone = GeofenceZone(name=zone_name, zone_type=zone_type, coordinates_json=coords)
+                db.session.add(new_zone)
+                db.session.commit()
+                log_audit(current_user.username, current_user.role, "Created Micro-Zone", f"Zone: {zone_name}")
+                flash(f'Micro-Zone ({zone_name}) saved successfully!', 'success')
+            except Exception as e:
+                flash(f'Error saving zone: {str(e)}', 'error')
+                
+        elif action == 'delete':
+            zone_id = request.form.get('zone_id')
+            zone = GeofenceZone.query.get(zone_id)
+            if zone:
+                db.session.delete(zone)
+                db.session.commit()
+                log_audit(current_user.username, current_user.role, "Deleted Micro-Zone", f"Zone ID: {zone_id}")
+                flash('Micro-Zone deleted.', 'success')
+                
+        return redirect(url_for('admin.manage_location'))
+        
+    zones = GeofenceZone.query.all()
+    # Pass zones into the context
+    return render_template('admin/location.html', zones=zones, api_key=os.environ.get('GOOGLE_MAPS_API_KEY', ''))
+
+@admin_bp.route('/rules', methods=['GET', 'POST'])
+@login_required
+def manage_rules():
+    if not current_user.has_permission('manage_department'):
+
+        return "Access Denied", 403
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        
+        if action == 'add' or action == 'edit':
+            dept_name = request.form.get('department_name').strip()
+            late_time = request.form.get('late_time')
+            early_exit = request.form.get('early_exit_time')
+            min_att = float(request.form.get('min_attendance_percent'))
+            
+            lat_str = request.form.get('latitude')
+            lng_str = request.form.get('longitude')
+            radius_str = request.form.get('radius')
+            
+            rule = DepartmentRule.query.filter_by(department_name=dept_name).first()
+            if not rule:
+                rule = DepartmentRule(department_name=dept_name)
+                db.session.add(rule)
+                
+            rule.late_time = late_time
+            rule.early_exit_time = early_exit
+            rule.min_attendance_percent = min_att
+            
+            # Update Geo Limits if provided
+            try:
+                if lat_str and lng_str:
+                    rule.latitude = float(lat_str)
+                    rule.longitude = float(lng_str)
+                if radius_str:
+                    rule.radius = float(radius_str)
+            except ValueError:
+                pass # Default or prior values remain
+
+            db.session.commit()
+            flash(f'Rules for {dept_name} saved successfully.', 'success')
+            
+        elif action == 'delete':
+            rule_id = request.form.get('rule_id')
+            rule = DepartmentRule.query.get(rule_id)
+            if rule:
+                db.session.delete(rule)
+                db.session.commit()
+                flash('Rule deleted.', 'success')
+                
+        return redirect(url_for('admin.manage_rules'))
+        
+    rules = DepartmentRule.query.all()
+    return render_template('admin/rules.html', rules=rules)
+
+@admin_bp.route('/privacy')
+@login_required
+def privacy_policy():
+    if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
+
+        return "Access Denied", 403
+    return render_template('admin/privacy.html')
+
+@admin_bp.route('/emergency', methods=['GET'])
+@login_required
+def emergency_dashboard():
+    if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
+        return "Access Denied", 403
+    
+    from models import SystemSettings, AccessLog, Student
+    from datetime import datetime
+    
+    settings = SystemSettings.query.first()
+    
+    # Track who is present on campus today
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    # Subquery to get latest access log per student
+    latest_logs_subquery = db.session.query(
+        AccessLog.student_name,
+        db.func.max(AccessLog.timestamp).label('latest_time')
+    ).filter(AccessLog.timestamp >= today_start).group_by(AccessLog.student_name).subquery()
+    
+    present_logs = db.session.query(AccessLog).join(
+        latest_logs_subquery,
+        db.and_(
+            AccessLog.student_name == latest_logs_subquery.c.student_name,
+            AccessLog.timestamp == latest_logs_subquery.c.latest_time
+        )
+    ).filter(AccessLog.entry_type == 'IN').all()
+    
+    return render_template('admin/emergency.html', settings=settings, present_logs=present_logs)
+
+@admin_bp.route('/emergency/toggle', methods=['POST'])
+@login_required
+def toggle_emergency():
+    if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
+        return "Access Denied", 403
+        
+    from models import SystemSettings
+    from utils.logger import log_audit
+    
+    settings = SystemSettings.query.first()
+    
+    action = request.form.get('action')
+    if action == 'enable':
+        settings.emergency_mode = True
+        settings.emergency_message = request.form.get('emergency_message', 'EMERGENCY: Please follow emergency protocols immediately.')
+        log_audit(current_user.username, current_user.role, "Enabled Emergency Mode", settings.emergency_message)
+        flash('CRITICAL: Emergency Mode is now ACTIVE. Attendance is locked.', 'danger')
+    elif action == 'disable':
+        settings.emergency_mode = False
+        log_audit(current_user.username, current_user.role, "Disabled Emergency Mode")
+        flash('Emergency Mode deactivated. Normal operations resumed.', 'success')
+        
+    db.session.commit()
+    return redirect(url_for('admin.emergency_dashboard'))
+
+@admin_bp.route('/emergency/export', methods=['GET'])
+@login_required
+def export_emergency_list():
+    if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
+        return "Access Denied", 403
+        
+    import io
+    import csv
+    from flask import Response
+    from models import AccessLog
+    from datetime import datetime
+    
+    today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    
+    latest_logs_subquery = db.session.query(
+        AccessLog.student_name,
+        db.func.max(AccessLog.timestamp).label('latest_time')
+    ).filter(AccessLog.timestamp >= today_start).group_by(AccessLog.student_name).subquery()
+    
+    present_logs = db.session.query(AccessLog).join(
+        latest_logs_subquery,
+        db.and_(
+            AccessLog.student_name == latest_logs_subquery.c.student_name,
+            AccessLog.timestamp == latest_logs_subquery.c.latest_time
+        )
+    ).filter(AccessLog.entry_type == 'IN').all()
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Name', 'Role', 'Status', 'Last Check-In Time'])
+    
+    for log in present_logs:
+        writer.writerow([
+            log.student_name,
+            log.role,
+            log.status,
+            log.timestamp.strftime('%Y-%m-%d %H:%M:%S')
+        ])
+        
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-disposition": f"attachment; filename=emergency_roster_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"}
+    )
+    
+@admin_bp.route('/sync', methods=['GET', 'POST'])
+@login_required
+def manual_sync():
+    """Manual trigger dashboard for checking the Offline Mode Queue"""
+    if current_user.role not in ['Super Admin', 'IT Admin']:
+        return "Access Denied", 403
+        
+    from models import AccessLog
+    from utils.cloud_sync import sync_offline_logs, has_internet_connection
+    
+    if request.method == 'POST':
+        action = request.form.get('action')
+        if action == 'sync_now':
+            if has_internet_connection():
+                from flask import current_app
+                # Notice we explicitly pass the current app object into the sync algorithm
+                sync_offline_logs(current_app._get_current_object())
+                flash('Manual Cloud Sync triggered successfully!', 'success')
+            else:
+                flash('Sync failed: No active internet connection detected.', 'danger')
+        return redirect(url_for('admin.manual_sync'))
+        
+    # GET display
+    offline_logs = AccessLog.query.filter_by(synced_to_cloud=False).order_by(AccessLog.timestamp.desc()).all()
+    connected = has_internet_connection()
+    
+    return render_template('admin/sync.html', pending_logs=offline_logs, is_connected=connected)

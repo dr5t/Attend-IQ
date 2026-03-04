@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2>Manage Leave Requests</h2>
+
+        {% if current_user.role in ['Super Admin', 'Department Admin', 'IT Admin'] %}
+        <div class="card bg-dark border-danger mb-4">
+            <div class="card-header border-danger text-danger fw-bold">
+                <i class="bi bi-exclamation-triangle-fill"></i> Admin: Bulk Delete Leaves
+            </div>
+            <div class="card-body">
+                <form action="{{ url_for('admin.bulk_delete_leaves') }}" method="POST" class="row g-3"
+                    onsubmit="return confirm('WARNING: This action is permanent and cannot be undone. Are you sure you want to proceed?');">
+                    <div class="col-md-3">
+                        <select name="delete_type" class="form-select bg-dark text-white border-secondary" required>
+                            <option value="" disabled selected>Select Target...</option>
+                            <option value="student">By Student ERP ID</option>
+                            <option value="department">By Department Name</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <input type="text" name="delete_value" class="form-control bg-dark text-white border-secondary"
+                            placeholder="Enter Full ERP ID or Exact Department Name" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="bi bi-trash"></i> Bulk Delete
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Student Name</th>
+                    <th>ERP ID</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in leaves %}
+                <tr>
+                    <td>{{ leave.student.name }}</td>
+                    <td><span class="badge bg-secondary">{{ leave.student.erp_id }}</span></td>
+                    <td>{{ leave.start_date }}</td>
+                    <td>{{ leave.end_date }}</td>
+                    <td>{{ leave.reason }}</td>
+                    <td>
+                        <span
+                            class="badge bg-{{ 'success' if leave.status == 'Approved' else 'danger' if leave.status == 'Rejected' else 'warning' }}">
+                            {{ leave.status }}
+                        </span>
+                    </td>
+                    <td>
+
+                        <form action="{{ url_for('admin.revoke_leave', leave_id=leave.id) }}" method="POST"
+                            id="revokeForm_{{ leave.id }}" style="display:inline;">
+                            <input type="hidden" name="revocation_reason" id="reason_{{ leave.id }}">
+                        </form>
+
+                        {% if current_user.role in ['Super Admin', 'Department Admin', 'IT Admin'] %}
+                        <form action="{{ url_for('admin.delete_leave', leave_id=leave.id) }}" method="POST"
+                            class="d-inline" onsubmit="return confirm('Permanently delete this leave record?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Permanently Delete">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+
+                        {% if leave.status == 'Pending' %}
+                        <a href="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Approved') }}"
+                            class="btn btn-sm btn-success">Approve</a>
+                        <a href="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Rejected') }}"
+                            class="btn btn-sm btn-danger">Reject</a>
+                        {% elif leave.status == 'Approved' %}
+                        <button type="button" class="btn btn-sm btn-warning"
+                            onclick="promptRevoke('{{ leave.id }}')">Revoke</button>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <script>
+            function promptRevoke(leaveId) {
+                let reason = prompt("Enter reason for revocation:");
+                if (reason != null && reason.trim() !== "") {
+                    document.getElementById('reason_' + leaveId).value = reason;
+                    document.getElementById('revokeForm_' + leaveId).submit();
+                }
+            }
+        </script>
+    </div>
+</div>
+{% endblock %}

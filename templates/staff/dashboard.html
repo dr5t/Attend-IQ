@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2>Staff Dashboard</h2>
+    </div>
+</div>
+
+<div class="row justify-content-center">
+
+    <div class="col-md-4 mb-4">
+        <div class="virtual-id-card">
+            <div class="id-header">
+                <span class="id-logo">DR-D'S SYSTEM</span>
+            </div>
+
+            <div class="id-photo-container">
+                <img src="{{ url_for('auth.get_profile_photo', user_type='user', user_id=current_user.id) }}"
+                    class="id-photo" alt="Staff Photo">
+            </div>
+
+            <div class="id-details">
+                <div class="id-name">{{ current_user.username }}</div>
+                <div class="id-role">{{ current_user.role|upper }}</div>
+
+                <div class="id-info-grid">
+                    <div>
+                        <div class="id-label">ID Number</div>
+                        <div class="id-value">#{{ current_user.id }}</div>
+                    </div>
+                    <div>
+                        <div class="id-label">Role</div>
+                        <div class="id-value">{{ current_user.role|capitalize }}</div>
+                    </div>
+                    <div style="grid-column: span 2;">
+                        <div class="id-label">Access Level</div>
+                        <div class="id-value text-break" style="font-size: 0.8rem;">Authorized Personnel</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="id-footer">
+                AUTHORIZED PERSONNEL<br>
+                <div class="scan-line"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="module-card module-green">
+                    <div>
+                        <h3 class="module-title">Students</h3>
+                        <p class="module-desc">Manage authorized faces & IDs.</p>
+                    </div>
+                    <a href="{{ url_for('staff.manage_students') }}" class="btn btn-outline-light w-100 fw-bold">Manage
+                        Students</a>
+                </div>
+            </div>
+            <div class="col-md-6 mb-4">
+                <div class="module-card module-purple">
+                    <div>
+                        <h3 class="module-title">Logs</h3>
+                        <p class="module-desc">View system entry history.</p>
+                    </div>
+                    <a href="{{ url_for('staff.view_logs') }}" class="btn btn-outline-light w-100 fw-bold">View Logs</a>
+                </div>
+            </div>
+            <div class="col-md-6 mb-4">
+                <div class="module-card module-cyan">
+                    <div>
+                        <h3 class="module-title">Leaves</h3>
+                        <p class="module-desc">Manage student leave requests.</p>
+                    </div>
+                    <a href="{{ url_for('staff.manage_leaves') }}" class="btn btn-outline-light w-100 fw-bold">Manage
+                        Leaves</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

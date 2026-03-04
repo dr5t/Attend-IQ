@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h2>Manage Leave Requests (Staff)</h2>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Student Name</th>
+                    <th>Start Date</th>
+                    <th>End Date</th>
+                    <th>Reason</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for leave in leaves %}
+                <tr>
+                    <td>{{ leave.student.name }}</td>
+                    <td>{{ leave.start_date }}</td>
+                    <td>{{ leave.end_date }}</td>
+                    <td>{{ leave.reason }}</td>
+                    <td>
+                        <span
+                            class="badge bg-{{ 'success' if leave.status == 'Approved' else 'danger' if leave.status == 'Rejected' else 'warning' }}">
+                            {{ leave.status }}
+                        </span>
+                    </td>
+                    <td>
+
+                        <form action="{{ url_for('staff.revoke_leave', leave_id=leave.id) }}" method="POST"
+                            id="revokeForm_{{ leave.id }}" style="display:inline;">
+                            <input type="hidden" name="revocation_reason" id="reason_{{ leave.id }}">
+                        </form>
+
+                        {% if leave.status == 'Pending' %}
+                        <a href="{{ url_for('staff.update_leave_status', leave_id=leave.id, status='Approved') }}"
+                            class="btn btn-sm btn-success">Approve</a>
+                        <a href="{{ url_for('staff.update_leave_status', leave_id=leave.id, status='Rejected') }}"
+                            class="btn btn-sm btn-danger">Reject</a>
+                        {% elif leave.status == 'Approved' %}
+                        <button type="button" class="btn btn-sm btn-warning"
+                            onclick="promptRevoke('{{ leave.id }}')">Revoke</button>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <script>
+            function promptRevoke(leaveId) {
+                let reason = prompt("Enter reason for revocation:");
+                if (reason != null && reason.trim() !== "") {
+                    document.getElementById('reason_' + leaveId).value = reason;
+                    document.getElementById('revokeForm_' + leaveId).submit();
+                }
+            }
+        </script>
+    </div>
+</div>
+{% endblock %}

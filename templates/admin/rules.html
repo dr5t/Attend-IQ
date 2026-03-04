@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12 text-center mb-4">
+        <h2 class="neon-text text-primary">Attendance Rules Engine</h2>
+        <p class="text-white-50">Configure Late Entry, Early Exit, and Minimum Attendance Alerts per Department.</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="glass-card p-4">
+            <h4 class="text-primary mb-3">Add / Edit Rule</h4>
+            <form action="{{ url_for('admin.manage_rules') }}" method="POST">
+                <input type="hidden" name="action" value="add">
+
+                <div class="mb-3">
+                    <label class="form-label text-white">Department Name</label>
+                    <input type="text" name="department_name" class="form-control bg-dark border-secondary text-white"
+                        placeholder="e.g. Computer Science" required>
+                    <small class="text-muted">Use exactly the same name assigned to Students.</small>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-warning">Late Entry Time</label>
+                    <input type="time" name="late_time" class="form-control bg-dark border-secondary text-white"
+                        required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-danger">Early Exit Time</label>
+                    <input type="time" name="early_exit_time" class="form-control bg-dark border-secondary text-white"
+                        required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label text-info">Min Attendance (%)</label>
+                    <input type="number" step="0.1" name="min_attendance_percent"
+                        class="form-control bg-dark border-secondary text-white" placeholder="75.0" required>
+                </div>
+
+                <div class="mb-3 p-3 border border-secondary rounded glass-card">
+                    <label class="form-label text-success"><i class="fas fa-map-marker-alt"></i> Department Geofencing
+                        (Optional)</label>
+                    <p class="small text-white-50">Restrict attendance for this department to a specific location
+                        anchor.</p>
+                    <div class="row">
+                        <div class="col-md-6 mb-2">
+                            <input type="text" id="dept_lat" name="latitude"
+                                class="form-control bg-dark border-secondary text-white" placeholder="Latitude"
+                                readonly>
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <input type="text" id="dept_lng" name="longitude"
+                                class="form-control bg-dark border-secondary text-white" placeholder="Longitude"
+                                readonly>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label text-white small">Radius (meters)</label>
+                        <input type="number" name="radius" class="form-control bg-dark border-secondary text-white"
+                            value="200" min="5">
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-success w-100 mt-2" onclick="fetchLocation()"><i
+                            class="fas fa-crosshairs"></i> Fetch My Current GPS Location</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger w-100 mt-2" onclick="clearLocation()"><i
+                            class="fas fa-times"></i> Clear Location Lock</button>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 fw-bold">Save Configuration</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="glass-card p-4">
+            <h4 class="text-white mb-3">Current Department Rules</h4>
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Department</th>
+                            <th>Late Threshold</th>
+                            <th>Early Exit Threshold</th>
+                            <th>Min Att. %</th>
+                            <th>Geofence Anchor</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for rule in rules %}
+                        <tr>
+                            <td class="text-white">{{ rule.department_name }}</td>
+                            <td class="text-warning fw-bold">{{ rule.late_time }}</td>
+                            <td class="text-danger fw-bold">{{ rule.early_exit_time }}</td>
+                            <td class="text-info">{{ rule.min_attendance_percent }}%</td>
+                            <td>
+                                {% if rule.latitude and rule.longitude %}
+                                <span class="badge bg-success"><i class="fas fa-location-arrow"></i> {{ rule.radius }}m
+                                    bounds</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Global Campus</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <form action="{{ url_for('admin.manage_rules') }}" method="POST" class="d-inline"
+                                    onsubmit="return confirm('Delete this rule configuration?');">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="rule_id" value="{{ rule.id }}">
+                                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">No specific department rules configured.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <hr class="border-secondary mt-4">
+            <h5 class="text-danger mt-3">Auto-Flagging Audit</h5>
+            <p class="text-white-50 small">Run the attendance audit to alert all students failing the Minimum Attendance
+                % constraint for their department.</p>
+            <a href="{{ url_for('analytics.run_audit') }}" class="btn btn-outline-danger btn-sm px-4">Run Attendance
+                Audit</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    function fetchLocation() {
+        if ("geolocation" in navigator) {
+            navigator.geolocation.getCurrentPosition(function (position) {
+                document.getElementById('dept_lat').value = position.coords.latitude.toFixed(6);
+                document.getElementById('dept_lng').value = position.coords.longitude.toFixed(6);
+            }, function (error) {
+                alert("Geolocation error: " + error.message);
+            });
+        } else {
+            alert("Geolocation is not supported by your browser.");
+        }
+    }
+
+    function clearLocation() {
+        document.getElementById('dept_lat').value = '';
+        document.getElementById('dept_lng').value = '';
+    }
+</script>
+{% endblock %}

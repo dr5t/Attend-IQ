@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-8">
+        <div class="glass-card border border-info">
+            <h2 class="text-center text-info neon-text mb-4">Data Retention & Privacy Policy</h2>
+
+            <div class="alert alert-success" role="alert">
+                <i class="fas fa-shield-alt"></i> <strong>GDPR Compliant System</strong>
+                <p class="mb-0 mt-2">This system employs end-to-end data destruction policies to protect user biometric
+                    information.</p>
+            </div>
+
+            <h4 class="mt-4 text-white">1. Biometric Data Handling</h4>
+            <p class="text-white-50">
+                To comply with international data protection regulations, this attendance system <strong>does
+                    not</strong> store raw facial photographs (`.jpg`, `.png`) of students or staff on the server.
+            </p>
+            <p class="text-white-50">
+                Upon enrollment (manual or bulk), the server extracts a mathematical facial coordinate array. The raw
+                image is then immediately and permanently erased from the system's physical storage. The mathematical
+                array is secured in a proprietary, mathematically irreversible binary structure (`.pkl`).
+            </p>
+
+            <h4 class="mt-4 text-white">2. Access Logs & Anonymization</h4>
+            <p class="text-white-50">
+                Access logs (time of entry, role, name) are retained for <strong>1 Academic Year</strong> to fulfill
+                auditing and minimum attendance requirements. Logs older than 365 days are subject to automated purging.
+                Intruder snapshots are kept for 30 days pending security review.
+            </p>
+
+            <h4 class="mt-4 text-white">3. Right to be Forgotten</h4>
+            <p class="text-white-50">
+                If a user requests account deletion, all associated `.pkl` biometric encodings, access logs, and PII
+                (Personally Identifiable Information) stored in the database are hard-deleted. We do not use "soft
+                deletes."
+            </p>
+
+            <div class="text-center mt-5">
+                <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-light px-4 py-2 fw-bold">Return to
+                    Dashboard</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

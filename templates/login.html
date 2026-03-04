@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-4">
+        <div class="card mt-5">
+            <div class="card-header text-center bg-primary text-white">
+                <h4>{{ role_type }} Login</h4>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data" id="loginForm">
+                    {% if role_type != 'Management' %}
+                    <div class="mb-3 text-center">
+                        <video id="video" width="100%" height="auto" autoplay muted
+                            style="border-radius: 10px; border: 2px solid #0dcaf0;"></video>
+                        <canvas id="canvas" style="display:none;"></canvas>
+                        <input type="file" name="face_image" id="face_image" style="display:none;">
+                        <small class="text-info">Face verification required</small>
+                    </div>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label>Username (Optional for Face Login)</label>
+                        <input type="text" name="username" id="username" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label>Password</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="password" class="form-control">
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        {% if role_type != 'Management' %}
+                        <button type="button" onclick="performFaceLogin()" class="btn btn-info text-white">
+                            <i class="bi bi-person-bounding-box"></i> Face Login
+                        </button>
+                        {% endif %}
+                        <button type="button"
+                            onclick="{% if role_type != 'Management' %}captureAndLogin(){% else %}document.getElementById('loginForm').submit(){% endif %}"
+                            class="btn btn-primary">
+                            Password Login
+                        </button>
+                    </div>
+
+                    <div class="mt-3 text-center">
+                        <small class="text-muted">Only authorized {{ role_type }} personnel can login.</small>
+                    </div>
+                    <div class="mt-3 text-center">
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary w-100">Home</a>
+                    </div>
+                </form>
+
+                <script>
+                    const video = document.getElementById('video');
+                    const canvas = document.getElementById('canvas');
+                    const fileInput = document.getElementById('face_image');
+                    const form = document.getElementById('loginForm');
+
+                    {% if role_type != 'Management' %}
+                    navigator.mediaDevices.getUserMedia({ video: true })
+                        .then(stream => { video.srcObject = stream; })
+                        .catch(err => console.error("Camera Error: ", err));
+                    {% endif %}
+
+                    function captureAndLogin() {
+                        const form = document.getElementById('loginForm');
+                        const fileInput = document.getElementById('face_image');
+                        const username = document.getElementById('username').value;
+                        const password = document.getElementById('password').value;
+
+                        if (!username || !password) {
+                            alert("For Password Login, you must enter both Username and Password.");
+                            return;
+                        }
+                        if (!video.srcObject || video.videoWidth === 0) {
+                            console.warn("Camera unavailable. Submitting credentials only.");
+                            form.submit();
+                            return;
+                        }
+
+                        const context = canvas.getContext('2d');
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                        canvas.toBlob(blob => {
+                            if (blob) {
+                                const file = new File([blob], "face_capture.jpg", { type: "image/jpeg" });
+                                const dataTransfer = new DataTransfer();
+                                dataTransfer.items.add(file);
+                                fileInput.files = dataTransfer.files;
+                            }
+                            form.submit();
+                        }, 'image/jpeg');
+                    }
+
+                    function performFaceLogin() {
+                        if (!video.srcObject || video.videoWidth === 0) {
+                            alert("Camera not ready. Please allow camera access for Face Login.");
+                            return;
+                        }
+
+                        const context = canvas.getContext('2d');
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                        canvas.toBlob(blob => {
+                            if (!blob) return;
+
+                            const formData = new FormData();
+                            formData.append('face_image', blob, 'face_login.jpg');
+
+                            const username = document.getElementById('username').value;
+                            if (username) formData.append('username', username);
+
+                            const urlParams = new URLSearchParams(window.location.search);
+                            const role = urlParams.get('role') || 'staff';
+                            formData.append('role', role);
+
+
+                            const btn = document.querySelector('button[onclick="performFaceLogin()"]');
+                            const originalText = btn.innerHTML;
+                            btn.innerHTML = 'Verifying...';
+                            btn.disabled = true;
+
+                            fetch("{{ url_for('auth.face_login') }}", {
+                                method: 'POST',
+                                body: formData
+                            })
+                                .then(res => res.json())
+                                .then(data => {
+                                    if (data.status === 'success') {
+                                        window.location.href = data.redirect;
+                                    } else {
+                                        alert(data.message || "Face not recognized. Please use Password Login.");
+                                        btn.innerHTML = originalText;
+                                        btn.disabled = false;
+                                    }
+                                })
+                                .catch(err => {
+                                    console.error(err);
+                                    alert("Login Error. Please try Password Login.");
+                                    btn.innerHTML = originalText;
+                                    btn.disabled = false;
+                                });
+
+                        }, 'image/jpeg');
+                    }
+                </script>
+                <script>
+                    const togglePassword = document.querySelector("#togglePassword");
+                    const password = document.querySelector("#password");
+
+                    togglePassword.addEventListener("click", function () {
+                        const type = password.getAttribute("type") === "password" ? "text" : "password";
+                        password.setAttribute("type", type);
+                        this.querySelector('i').classList.toggle('bi-eye');
+                        this.querySelector('i').classList.toggle('bi-eye-slash');
+                    });
+                </script>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
