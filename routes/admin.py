@@ -6,7 +6,7 @@ import zipfile
 import shutil
 import tempfile
 from werkzeug.utils import secure_filename
-from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule
+from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule, GeofenceZone
 from utils.logger import log_to_db, log_audit
 from utils.face_handler import save_face_encoding
 from config import TOLERANCE
@@ -88,10 +88,15 @@ def delete_user(user_id):
     
     user = User.query.get(user_id)
     if user:
+        if user.face_encoding_path and os.path.exists(user.face_encoding_path):
+            try:
+                os.remove(user.face_encoding_path)
+            except Exception as e:
+                print(f"Failed to delete face file locally: {e}")
         db.session.delete(user)
         db.session.commit()
         log_audit(current_user.username, current_user.role, f"Deleted User: {user.username}")
-        flash('User deleted.')
+        flash('User deleted entirely, including local biometric file.')
     return redirect(url_for('admin.manage_users'))
 
 @admin_bp.route('/users/edit/<int:user_id>', methods=['GET', 'POST'])
@@ -172,12 +177,31 @@ def manage_timetable():
             db.session.commit()
             flash('Class schedule added successfully.', 'success')
             
+        elif action == 'edit':
+            class_id = request.form.get('class_id')
+            c = ClassSchedule.query.get(class_id)
+            if c:
+                c.department = request.form.get('department')
+                c.subject = request.form.get('subject')
+                c.faculty = request.form.get('faculty')
+                c.room = request.form.get('room')
+                c.day_of_week = int(request.form.get('day_of_week'))
+                c.start_time = request.form.get('start_time')
+                c.end_time = request.form.get('end_time')
+                db.session.commit()
+                flash('Class schedule updated successfully.', 'success')
+                
         elif action == 'delete':
             class_id = request.form.get('class_id')
             c = ClassSchedule.query.get(class_id)
             if c:
+                department_name = c.department
+                subject = c.subject
                 db.session.delete(c)
                 db.session.commit()
+                
+                from utils.logger import log_to_db
+                log_to_db(current_user.username, current_user.role, f"Deleted timetable schedule: {subject} ({department_name})")
                 flash('Class schedule deleted.', 'success')
                 
         return redirect(url_for('admin.manage_timetable'))

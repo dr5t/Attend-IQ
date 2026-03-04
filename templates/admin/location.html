@@ -107,15 +107,22 @@
     let drawingManager;
     let selectedShape;
 
-    const existingZones = [
+    const existingZonesRaw = `[
         {% for zone in zones %}
-    {
-        name: "{{ zone.name }}",
-            type: "{{ zone.zone_type }}",
-                polygonData: { { zone.coordinates_json | safe } }
-    },
-    {% endfor %}
-    ];
+        {
+            "name": "{{ zone.name | replace('"', '\\"') }}",
+            "type": "{{ zone.zone_type | replace('"', '\\"') }}",
+            "polygonData": {{ zone.coordinates_json | safe }}
+        }{% if not loop.last %},{% endif %}
+        {% endfor %}
+    ]`;
+
+    let existingZones = [];
+    try {
+        existingZones = JSON.parse(existingZonesRaw);
+    } catch (e) {
+        console.error("Failed to parse zones", e);
+    }
 
     function initMap() {
         let defaultCenter = { lat: 28.6139, lng: 77.2090 };

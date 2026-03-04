@@ -109,7 +109,7 @@ def login():
                 dest = url_for('auth.re_enroll')
                 return render_template('success_redirect.html', redirect_url=dest)
                 
-            if user.role in ['Super Admin', 'IT Admin', 'Department Admin']:
+            if user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
                 dest = url_for('admin.dashboard')
             else:
                 dest = url_for('staff.dashboard')
@@ -131,7 +131,7 @@ def logout():
 def re_enroll():
     if not getattr(current_user, 'requires_reenrollment', False):
         if hasattr(current_user, 'role'):
-            if current_user.role in ['Super Admin', 'IT Admin', 'Department Admin']: return redirect(url_for('admin.dashboard'))
+            if current_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']: return redirect(url_for('admin.dashboard'))
             else: return redirect(url_for('staff.dashboard'))
         return redirect(url_for('student.dashboard'))
         
@@ -225,7 +225,7 @@ def face_login():
                  log_to_db(best_match_user.username, best_match_user.role, 'Authorized (Face Login)')
              except: pass
              
-             dest = url_for('admin.dashboard') if best_match_user.role in ['Super Admin', 'IT Admin', 'Department Admin'] else url_for('staff.dashboard')
+             dest = url_for('admin.dashboard') if best_match_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin'] else url_for('staff.dashboard')
              return jsonify({'status': 'success', 'redirect': dest})
 
         try:

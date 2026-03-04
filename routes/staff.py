@@ -176,11 +176,21 @@ def revoke_leave(leave_id):
 @staff_bp.route('/logs')
 @login_required
 def view_logs():
-    logs = []
-    log_file = "logs/access_log.csv"
-    if os.path.exists(log_file):
-        import csv
-        with open(log_file, 'r') as f:
-            reader = csv.reader(f)
-            logs = list(reader)
-    return render_template('admin/logs.html', logs=logs)
+    if not current_user.has_permission('view_logs'):
+        return "Access Denied", 403
+    
+    from models import AccessLog, AuditLog
+    from datetime import datetime, date
+    
+    today_start = datetime.combine(date.today(), datetime.min.time())
+    
+    role_counts = {
+        'Student': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role == 'student', AccessLog.entry_type == 'IN').count(),
+        'Staff': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role == 'staff', AccessLog.entry_type == 'IN').count(),
+        'Admin': AccessLog.query.filter(AccessLog.timestamp >= today_start, AccessLog.role.in_(['admin', 'Super Admin', 'IT Admin', 'Department Admin']), AccessLog.entry_type == 'IN').count()
+    }
+    
+    access_logs = AccessLog.query.order_by(AccessLog.timestamp.desc()).limit(100).all()
+    audit_logs = AuditLog.query.order_by(AuditLog.timestamp.desc()).limit(100).all()
+    
+    return render_template('admin/logs.html', access_logs=access_logs, audit_logs=audit_logs, role_counts=role_counts)

@@ -139,6 +139,16 @@ body::before {
     text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
 }
 
+.nav-tabs {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.nav-tabs .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.15) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.2) rgba(255, 255, 255, 0.2) transparent !important;
+}
+
 .scanner-container {
     position: relative;
     width: 300px;

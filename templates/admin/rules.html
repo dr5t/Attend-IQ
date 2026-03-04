@@ -104,6 +104,10 @@
                                 {% endif %}
                             </td>
                             <td>
+                                <button class="btn btn-sm btn-outline-info me-1"
+                                    onclick="editRule('{{ rule.department_name }}', '{{ rule.late_time }}', '{{ rule.early_exit_time }}', '{{ rule.min_attendance_percent }}', '{{ rule.latitude or '' }}', '{{ rule.longitude or '' }}', '{{ rule.radius }}')"><i
+                                        class="bi bi-pencil"></i></button>
+
                                 <form action="{{ url_for('admin.manage_rules') }}" method="POST" class="d-inline"
                                     onsubmit="return confirm('Delete this rule configuration?');">
                                     <input type="hidden" name="action" value="delete">
@@ -148,6 +152,22 @@
     function clearLocation() {
         document.getElementById('dept_lat').value = '';
         document.getElementById('dept_lng').value = '';
+    }
+
+    function editRule(deptName, lateTime, earlyExitTime, minPercent, lat, lng, radius) {
+        document.querySelector('input[name="department_name"]').value = deptName;
+        document.querySelector('input[name="late_time"]').value = lateTime;
+        document.querySelector('input[name="early_exit_time"]').value = earlyExitTime;
+        document.querySelector('input[name="min_attendance_percent"]').value = minPercent;
+
+        document.getElementById('dept_lat').value = lat;
+        document.getElementById('dept_lng').value = lng;
+        if (radius && radius !== "None") {
+            document.querySelector('input[name="radius"]').value = radius;
+        }
+
+        document.querySelector('input[name="department_name"]').focus();
+        window.scrollTo(0, 0);
     }
 </script>
 {% endblock %}

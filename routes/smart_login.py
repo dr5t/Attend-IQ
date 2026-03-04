@@ -394,7 +394,7 @@ def global_face_login():
                     entry_type = session.get('current_entry_type', 'IN')
                     log_to_db(user.username, user.role, 'Authorized', entry_type=entry_type)
                     login_user(user)
-                    dest = url_for('admin.dashboard') if user.role == 'admin' else url_for('staff.dashboard')
+                    dest = url_for('admin.dashboard') if user.role in ['Super Admin', 'IT Admin', 'admin', 'Department Admin'] else url_for('staff.dashboard')
                     return {'status': 'success', 'redirect': dest}
 
             elif matched_id.startswith('s_'):
@@ -492,7 +492,7 @@ def global_face_login():
                         login_user(u)
                         entry_type = session.get('current_entry_type', 'IN')
                         log_to_db(u.username, u.role, 'Authorized (File)', entry_type=entry_type)
-                        dest = url_for('admin.dashboard') if u.role == 'admin' else url_for('staff.dashboard')
+                        dest = url_for('admin.dashboard') if u.role in ['Super Admin', 'IT Admin', 'admin', 'Department Admin'] else url_for('staff.dashboard')
                         return {'status': 'success', 'redirect': dest}
                  
                  return {'status': 'fail', 'message': "Unknown Role Detected"}
