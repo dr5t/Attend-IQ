@@ -53,7 +53,7 @@
             </form>
         </div>
 
-        <!-- Existing Zones Table -->
+
         <div class="glass-card p-4 mt-4">
             <h4 class="text-info mb-3">Active Micro-Zones</h4>
             <div class="table-responsive">
@@ -72,7 +72,7 @@
                             <td>{{ zone.name }}</td>
                             <td><span class="badge bg-secondary">{{ zone.zone_type }}</span></td>
                             <td>
-                                <!-- Quick preview of point count by counting JSON objects quickly via string manipulation, or rendering length -->
+
                                 {{ zone.coordinates_json.count('lat') }} Corners
                             </td>
                             <td>

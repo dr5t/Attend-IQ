@@ -28,14 +28,14 @@ def migrate():
                 with open(path, 'rb') as f:
                     data = f.read()
                 try:
-                    # if this doesn't throw, it's already encrypted
+                   
                     decrypt_data(data)
                     print(f"  - [SKIP] {file} is already encrypted.")
                     skip_count += 1
                 except Exception:
-                    # Not encrypted, process it
+                   
                     try:
-                        # Validate it's a real pickle file first
+                        
                         _ = pickle.loads(data)
                         encrypted_data = encrypt_data(data)
                         with open(path, 'wb') as f:

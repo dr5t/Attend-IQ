@@ -153,8 +153,6 @@ def detect_anomalies():
     today = date.today()
     
     anomalies = []
-    
-    # 1. Suspicious Simultaneous Check-ins (Multiple password check-ins in exact same second)
     today_start = datetime.combine(today, datetime.min.time())
     suspicious_logs = db.session.query(
         AccessLog.timestamp, func.count(AccessLog.id)
@@ -173,15 +171,11 @@ def detect_anomalies():
             'title': 'Suspicious Simultaneous Check-in',
             'message': f"{count} students ({', '.join(names)}) checked in at the exact same second ({log_time.strftime('%H:%M:%S')}). Possible credential sharing."
         })
-
-    # 2. Sudden Department Drops (> 30% drop from 7-day average)
     last_7_days_start = today - timedelta(days=7)
     students = Student.query.all()
     
     dept_today = defaultdict(int)
     dept_history = defaultdict(list)
-    
-    # Get today's unique checkins by dept
     today_logs = db.session.query(AccessLog.student_name).filter(
         AccessLog.timestamp >= today_start, AccessLog.entry_type == 'IN'
     ).distinct().all()
@@ -191,8 +185,6 @@ def detect_anomalies():
         dept = s.department or "General"
         if s.name in today_names:
             dept_today[dept] += 1
-            
-    # Get historical checkins
     hist_logs = db.session.query(
         func.date(AccessLog.timestamp).label("d"), 
         AccessLog.student_name
@@ -219,12 +211,9 @@ def detect_anomalies():
                 'title': 'Sudden Attendance Drop',
                 'message': f"{dept} Department attendance is down {drop_pct}% today compared to its 7-day average."
             })
-            
-    # 3. Unusual Absence Patterns (3+ consecutive absences ending yesterday)
     total_system_days = db.session.query(func.date(AccessLog.timestamp)).distinct().count()
     if total_system_days >= 3:
         for s in students:
-            # Check last 3 active system days
             recent_days = db.session.query(func.date(AccessLog.timestamp)).filter(
                 AccessLog.timestamp < today_start
             ).distinct().order_by(AccessLog.timestamp.desc()).limit(3).all()
@@ -240,12 +229,10 @@ def detect_anomalies():
                 if not present: absent_count += 1
                 
             if absent_count == 3:
-                # Did they have a leave?
                 active_leave = Leave.query.filter(
                     Leave.student_id == s.id, 
                     Leave.status == 'Approved'
                 ).filter(
-                    # simplified leave check
                     Leave.start_date <= (today - timedelta(days=1)).strftime('%Y-%m-%d'),
                     Leave.end_date >= (today - timedelta(days=3)).strftime('%Y-%m-%d')
                 ).first()
@@ -255,8 +242,6 @@ def detect_anomalies():
                         'title': 'Unusual Absence Pattern',
                         'message': f"Student '{s.name}' ({s.erp_id}) has been absent for 3 consecutive days without an approved leave."
                     })
-
-    # 4. At-Risk Forecast (Predicting < 75%)
     if total_system_days > 5:
         for s in students:
             rule = DepartmentRule.query.filter_by(department_name=s.department).first() if s.department else None
@@ -264,8 +249,6 @@ def detect_anomalies():
             
             days_present = db.session.query(func.date(AccessLog.timestamp)).filter_by(student_name=s.name, status='Authorized').distinct().count()
             current_pct = (days_present / total_system_days) * 100.0
-            
-            # If they miss the next 3 days, where will they be?
             projected_days = total_system_days + 3
             projected_pct = (days_present / projected_days) * 100.0
             

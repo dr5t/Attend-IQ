@@ -145,8 +145,6 @@ def login_password():
 
         loc_valid = False
         loc_msg = ""
-        
-        # 1. Department Rule Priority Check
         if student.department:
             dept_rule = DepartmentRule.query.filter_by(department_name=student.department).first()
             if dept_rule and dept_rule.latitude and dept_rule.longitude:
@@ -160,11 +158,10 @@ def login_password():
                 except Exception as e:
                     loc_msg = "Department location processing error."
             else:
-                loc_valid = None # Fallback to micro-zones
+                loc_valid = None 
         else:
             loc_valid = None
-            
-        # 2. Fallback to General Micro-Zones
+        
         if loc_valid is None:
             zones = GeofenceZone.query.all()
             if zones:
@@ -182,7 +179,7 @@ def login_password():
                 except Exception as e:
                     loc_msg = f'Error determining map location: {str(e)}'
             else:
-                 loc_valid = True # No rules globally
+                 loc_valid = True 
                  
         if not loc_valid:
             flash(loc_msg)

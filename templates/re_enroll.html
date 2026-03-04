@@ -57,7 +57,6 @@
         canvas.height = video.videoHeight;
         const ctx = canvas.getContext('2d');
 
-        // Handle mirroring
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
         ctx.drawImage(video, 0, 0);
@@ -78,7 +77,6 @@
                     statusMessage.textContent = 'Biometric Profile Updated successfully!';
                     statusMessage.className = 'alert alert-success';
                     statusMessage.classList.remove('d-none');
-                    // Stop camera
                     video.srcObject.getTracks().forEach(track => track.stop());
 
                     setTimeout(() => {
@@ -101,8 +99,6 @@
         }, 'image/jpeg', 0.9);
     });
     startCamera();
-
-    // Face Mesh Overlay Animation for Re-Enrollment
     const meshCanvas = document.getElementById('reenroll-mesh');
     const mCtx = meshCanvas ? meshCanvas.getContext('2d') : null;
     let mTime = 0;
