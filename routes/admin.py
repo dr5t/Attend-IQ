@@ -613,6 +613,7 @@ def manage_rules():
         action = request.form.get('action')
         
         if action == 'add' or action == 'edit':
+            rule_id = request.form.get('rule_id')
             dept_name = request.form.get('department_name').strip()
             late_time = request.form.get('late_time')
             early_exit = request.form.get('early_exit_time')
@@ -622,10 +623,17 @@ def manage_rules():
             lng_str = request.form.get('longitude')
             radius_str = request.form.get('radius')
             
-            rule = DepartmentRule.query.filter_by(department_name=dept_name).first()
+            rule = None
+            if rule_id:
+                rule = DepartmentRule.query.get(rule_id)
+                
             if not rule:
-                rule = DepartmentRule(department_name=dept_name)
-                db.session.add(rule)
+                rule = DepartmentRule.query.filter_by(department_name=dept_name).first()
+                if not rule:
+                    rule = DepartmentRule(department_name=dept_name)
+                    db.session.add(rule)
+            
+            rule.department_name = dept_name
                 
             rule.late_time = late_time
             rule.early_exit_time = early_exit

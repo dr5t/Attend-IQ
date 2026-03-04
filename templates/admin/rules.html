@@ -13,7 +13,8 @@
         <div class="glass-card p-4">
             <h4 class="text-primary mb-3">Add / Edit Rule</h4>
             <form action="{{ url_for('admin.manage_rules') }}" method="POST">
-                <input type="hidden" name="action" value="add">
+                <input type="hidden" name="action" id="ruleAction" value="add">
+                <input type="hidden" name="rule_id" id="formRuleId" value="">
 
                 <div class="mb-3">
                     <label class="form-label text-white">Department Name</label>
@@ -104,8 +105,11 @@
                                 {% endif %}
                             </td>
                             <td>
-                                <button class="btn btn-sm btn-outline-info me-1"
-                                    onclick="editRule('{{ rule.department_name }}', '{{ rule.late_time }}', '{{ rule.early_exit_time }}', '{{ rule.min_attendance_percent }}', '{{ rule.latitude or '' }}', '{{ rule.longitude or '' }}', '{{ rule.radius }}')"><i
+                                <button type="button" class="btn btn-sm btn-outline-info me-1 btn-edit-rule"
+                                    data-id="{{ rule.id }}" data-dept="{{ rule.department_name }}"
+                                    data-late="{{ rule.late_time }}" data-early="{{ rule.early_exit_time }}"
+                                    data-min="{{ rule.min_attendance_percent }}" data-lat="{{ rule.latitude or '' }}"
+                                    data-lng="{{ rule.longitude or '' }}" data-radius="{{ rule.radius }}"><i
                                         class="bi bi-pencil"></i></button>
 
                                 <form action="{{ url_for('admin.manage_rules') }}" method="POST" class="d-inline"
@@ -118,7 +122,7 @@
                         </tr>
                         {% else %}
                         <tr>
-                            <td colspan="5" class="text-center text-muted">No specific department rules configured.</td>
+                            <td colspan="6" class="text-center text-muted">No specific department rules configured.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -154,20 +158,28 @@
         document.getElementById('dept_lng').value = '';
     }
 
-    function editRule(deptName, lateTime, earlyExitTime, minPercent, lat, lng, radius) {
-        document.querySelector('input[name="department_name"]').value = deptName;
-        document.querySelector('input[name="late_time"]').value = lateTime;
-        document.querySelector('input[name="early_exit_time"]').value = earlyExitTime;
-        document.querySelector('input[name="min_attendance_percent"]').value = minPercent;
+    // Edit rule using data attributes (avoids Jinja/JS quoting conflicts)
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.btn-edit-rule').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var el = this;
+                document.getElementById('ruleAction').value = 'edit';
+                document.getElementById('formRuleId').value = el.dataset.id;
+                document.querySelector('input[name="department_name"]').value = el.dataset.dept;
+                document.querySelector('input[name="late_time"]').value = el.dataset.late;
+                document.querySelector('input[name="early_exit_time"]').value = el.dataset.early;
+                document.querySelector('input[name="min_attendance_percent"]').value = el.dataset.min;
 
-        document.getElementById('dept_lat').value = lat;
-        document.getElementById('dept_lng').value = lng;
-        if (radius && radius !== "None") {
-            document.querySelector('input[name="radius"]').value = radius;
-        }
+                document.getElementById('dept_lat').value = el.dataset.lat;
+                document.getElementById('dept_lng').value = el.dataset.lng;
+                if (el.dataset.radius && el.dataset.radius !== "None") {
+                    document.querySelector('input[name="radius"]').value = el.dataset.radius;
+                }
 
-        document.querySelector('input[name="department_name"]').focus();
-        window.scrollTo(0, 0);
-    }
+                document.querySelector('input[name="department_name"]').focus();
+                window.scrollTo(0, 0);
+            });
+        });
+    });
 </script>
 {% endblock %}
