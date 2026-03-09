@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for
+import from flask import Flask, render_template, redirect, url_for
 from flask_login import LoginManager
 from models import db, User, Student, LocationSettings
 from config import SENDER_EMAIL
