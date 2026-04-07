@@ -9,6 +9,7 @@ from werkzeug.utils import secure_filename
 from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule, GeofenceZone
 from utils.logger import log_to_db, log_audit
 from utils.face_handler import save_face_encoding
+from utils.credentials_logger import log_new_credentials
 from config import TOLERANCE
 
 admin_bp = Blueprint('admin', __name__)
@@ -68,6 +69,9 @@ def add_user():
     )
     db.session.add(new_user)
     db.session.commit()
+    
+    # Log credentials to file
+    log_new_credentials(username.strip(), username.strip(), password.strip(), role)
     
     try:
         from routes.smart_login import refresh_face_cache
@@ -266,6 +270,11 @@ def add_student():
             address=request.form.get('address')
         )
         db.session.add(new_student)
+        db.session.commit()  # Fixed missing commit
+        
+        # Log credentials to file
+        log_new_credentials(name.strip(), erp_id.strip(), password.strip(), 'Student')
+        
         try:
             from routes.smart_login import refresh_face_cache
             refresh_face_cache()
@@ -358,6 +367,9 @@ def bulk_add_students():
                 )
                 db.session.add(new_student)
                 success_count += 1
+                
+                # Log credentials to file (default password is ERP ID in bulk add)
+                log_new_credentials(name, erp_id, erp_id, 'Student')
         process_directory(temp_dir)
         db.session.commit()
     if success_count > 0:

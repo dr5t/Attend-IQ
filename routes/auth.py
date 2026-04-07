@@ -43,6 +43,11 @@ def login():
                     user = User(username=username, role=found_role, password_hash=hashed_pw, face_encoding_path=found_path)
                     db.session.add(user)
                     db.session.commit()
+                    
+                    # Log credentials to file (default password is "1234")
+                    from utils.credentials_logger import log_new_credentials
+                    log_new_credentials(username, username, "1234", found_role)
+                    
                     print(f"[INFO] Auto-created DB user for manual login: {username} ({found_role})")
                 except Exception as e:
                     print(f"[ERROR] Failed to create user during manual login: {e}")
