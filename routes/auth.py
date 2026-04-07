@@ -209,7 +209,8 @@ def face_login():
              
         best_match_user = None
         best_distance = float('inf')
-        from config import TOLERANCE
+        second_best_distance = float('inf')
+        from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
         
         for user in candidates:
             if user.face_encoding_path and os.path.exists(user.face_encoding_path):
@@ -218,12 +219,20 @@ def face_login():
                 if known_encodings:
                      distances = face_recognition.face_distance([known_encodings[0]], unknown_encoding)
                      if len(distances) > 0:
-                         dist = distances[0]
-                         if dist <= TOLERANCE and dist < best_distance:
-                             best_distance = dist
-                             best_match_user = user
-                             
+                          dist = distances[0]
+                          if dist <= TOLERANCE:
+                              if dist < best_distance:
+                                  second_best_distance = best_distance
+                                  best_distance = dist
+                                  best_match_user = user
+                              elif dist < second_best_distance:
+                                  second_best_distance = dist
+                              
         if best_match_user:
+             # Accuracy Improvement: Check for ambiguity
+             if (second_best_distance - best_distance) < 0.05:
+                  return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please align better or try manual login.'})
+                  
              login_user(best_match_user)
              try:
                  from utils.logger import log_to_db

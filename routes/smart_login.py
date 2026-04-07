@@ -1,7 +1,7 @@
 from flask import Blueprint, request, jsonify, url_for, session
 from flask_login import login_user
 from models import User, Student
-from config import TOLERANCE
+from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
 from utils.access_control import is_access_allowed
 from utils.face_handler import load_directory_faces
 from utils.geo import calculate_distance
@@ -197,8 +197,17 @@ def global_face_login():
         
         face_distances = face_recognition.face_distance(known_encodings, unknown_encoding)
         best_match_index = np.argmin(face_distances)
+        min_dist = face_distances[best_match_index]
         
-        if face_distances[best_match_index] <= current_tolerance:
+        # Accuracy Improvement: Check for ambiguity (two people looking very similar)
+        if len(face_distances) > 1:
+            sorted_dists = np.sort(face_distances)
+            if (sorted_dists[1] - sorted_dists[0]) < 0.05:
+                return {'status': 'fail', 'message': 'Ambiguous match (two people detected). Please stand alone or align better.'}
+        
+        if min_dist <= current_tolerance:
+            # Accuracy Improvement: Log confidence level
+            is_high_confidence = min_dist <= HIGH_CONFIDENCE_THRESHOLD
             session.pop('unknown_start', None)
             session.pop('alert_sent', None)
             

@@ -3,7 +3,7 @@ from datetime import datetime
 
 def log_new_credentials(name, uid, password, role):
     """
-    Appends new credentials to the 'Uid and passwords' file.
+    Appends new credentials to the 'Uid and passwords.csh' file.
     
     Args:
         name (str): Full name of the user/student
@@ -11,7 +11,7 @@ def log_new_credentials(name, uid, password, role):
         password (str): Plaintext password
         role (str): Role (e.g., 'Super Admin', 'Student')
     """
-    file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Uid and passwords')
+    file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Uid and passwords.csh')
     
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
@@ -32,7 +32,7 @@ def log_new_credentials(name, uid, password, role):
 
 def initialize_file_if_empty():
     """Ensures the file has the correct headers if it's new or empty."""
-    file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Uid and passwords')
+    file_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'Uid and passwords.csh')
     if not os.path.exists(file_path) or os.path.getsize(file_path) == 0:
         with open(file_path, 'w') as f:
             f.write(f"{'--- USER/STUDENT CREDENTIALS ---':^110}\n")
