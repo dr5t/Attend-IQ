@@ -263,12 +263,10 @@ def global_face_login():
                  parts = matched_id.split(':')
                  if len(parts) >= 3: display_name = parts[2]
             
-            first_pose = challenge_sequence[0]
-            direction = "<<" if first_pose == 'left' else ">>" if first_pose == 'right' else "^^" if first_pose == 'up' else "vv"
             return {
                 'status': 'challenge', 
-                'message': f"Hi {display_name}. Turn face {first_pose.upper()} {direction}",
-                'step': first_pose
+                'message': f"Hi {display_name}. Blink {session.get('target_blinks', 1)} times to verify.",
+                'step': 'blink'
             }
         
         import time
