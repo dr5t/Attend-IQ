@@ -219,8 +219,10 @@
             if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
 
             const context = canvas.getContext('2d');
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
+            const maxWidth = 480;
+            const scale = Math.min(1.0, maxWidth / video.videoWidth);
+            canvas.width = Math.floor(video.videoWidth * scale);
+            canvas.height = Math.floor(video.videoHeight * scale);
 
             if (canvas.width === 0) return;
 
@@ -292,7 +294,7 @@
 
             }, 'image/jpeg');
 
-        }, 800);
+        }, 400); // Reduced delay for speed
     });
 </script>
 {% endblock %}

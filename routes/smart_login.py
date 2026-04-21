@@ -224,14 +224,10 @@ def global_face_login():
                 session.pop('drift_count', None) 
                 
             session['pending_user_type_id'] = matched_id
-            import random
-            possible_poses = ['left', 'right', 'up', 'down']
-            random.shuffle(possible_poses)
-            challenge_sequence = possible_poses[:2] 
             
-            session['challenge_sequence'] = challenge_sequence
-            session['challenge_step'] = challenge_sequence[0]
-            session['target_blinks'] = random.randint(1, 3)
+            session['challenge_sequence'] = [] # removed head turns
+            session['challenge_step'] = 'blink'
+            session['target_blinks'] = 1 # Only 1 blink for max speed
             
             session['blink_count'] = 0
             session['eye_state'] = 'open' 
