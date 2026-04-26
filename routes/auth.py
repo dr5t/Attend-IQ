@@ -4,6 +4,8 @@ from models import User
 from werkzeug.security import check_password_hash
 import os
 
+auth_bp = Blueprint('auth', __name__)
+
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
 
