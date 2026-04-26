@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 import gc
 from config import TOLERANCE, FRAME_RESIZE
-from routes.smart_login import FACE_CACHE, refresh_face_cache
+from routes.smart_login import FACE_CACHE, refresh_face_cache, CACHE_LOCK
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -73,14 +73,15 @@ def login():
                             
                             # Use cache instead of loading from disk
                             cache_key = f"u_{user.id}"
-                            known_encoding = FACE_CACHE.get(cache_key)
-                            
-                            if known_encoding is None:
-                                # Try file-based cache key if standard ID key fails
-                                for k in FACE_CACHE:
-                                    if k.startswith('file:') and user.username in k:
-                                        known_encoding = FACE_CACHE[k]
-                                        break
+                            with CACHE_LOCK:
+                                known_encoding = FACE_CACHE.get(cache_key)
+                                
+                                if known_encoding is None:
+                                    # Try file-based cache key if standard ID key fails
+                                    for k in FACE_CACHE:
+                                        if k.startswith('file:') and user.username in k:
+                                            known_encoding = FACE_CACHE[k]
+                                            break
                             
                             if known_encoding is not None:
                                 results = face_recognition.compare_faces([known_encoding], unknown_encoding, tolerance=TOLERANCE)
@@ -228,13 +229,13 @@ def face_login():
             else:
                 candidates = User.query.filter(User.role == role).all()
              
-        from routes.smart_login import FACE_CACHE
+        from routes.smart_login import FACE_CACHE, refresh_face_cache, CACHE_LOCK
         if not FACE_CACHE:
-            from routes.smart_login import refresh_face_cache
             refresh_face_cache()
             
-        known_ids = list(FACE_CACHE.keys())
-        known_encodings = list(FACE_CACHE.values())
+        with CACHE_LOCK:
+            known_ids = list(FACE_CACHE.keys())
+            known_encodings = list(FACE_CACHE.values())
         
         if not known_encodings:
              return jsonify({'status': 'fail', 'message': 'No registered faces found in cache.'})

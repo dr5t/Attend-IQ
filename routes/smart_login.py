@@ -201,8 +201,9 @@ def global_face_login():
     current_step = session.get('challenge_step', None)
     
     if not pending_user_id:
-        known_ids = list(FACE_CACHE.keys())
-        known_encodings = list(FACE_CACHE.values())
+        with CACHE_LOCK:
+            known_ids = list(FACE_CACHE.keys())
+            known_encodings = list(FACE_CACHE.values())
         
         if not known_encodings:
              return {'status': 'fail', 'message': 'No registered faces.'}
