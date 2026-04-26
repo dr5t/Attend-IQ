@@ -104,4 +104,4 @@ if __name__ == '__main__':
             
     except Exception as e:
         print(f"[WARNING] Failed to initialize startup operations: {e}")
-    app.run(host='0.0.0.0', port=5001, debug=True, threaded=True, use_reloader=False, ssl_context='adhoc')
+    app.run(host='0.0.0.0', port=5001, debug=True, threaded=True, use_reloader=False)
