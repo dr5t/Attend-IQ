@@ -9,7 +9,9 @@ import face_recognition
 import time
 import cv2
 import numpy as np
-from datetime import datetime
+import gc
+from config import TOLERANCE, FRAME_RESIZE
+from routes.smart_login import FACE_CACHE, refresh_face_cache
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -59,17 +61,29 @@ def login():
             if 'face_image' in request.files and request.files['face_image'].filename != '':
                 face_file = request.files['face_image']
                 try:
-                    unknown_image = face_recognition.load_image_file(face_file)
-                    unknown_encodings = face_recognition.face_encodings(unknown_image)
-                    
-                    if unknown_encodings:
-                        unknown_encoding = unknown_encodings[0]
-                        if user.face_encoding_path and os.path.exists(user.face_encoding_path):
-                            known_image = face_recognition.load_image_file(user.face_encoding_path)
-                            known_encodings = face_recognition.face_encodings(known_image)
-                            if known_encodings:
-                                from config import TOLERANCE
-                                results = face_recognition.compare_faces([known_encodings[0]], unknown_encoding, tolerance=TOLERANCE)
+                    # Optimize: Resize image to reduce memory usage
+                    img = cv2.imdecode(np.frombuffer(face_file.read(), np.uint8), cv2.IMREAD_COLOR)
+                    if img is not None:
+                        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
+                        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
+                        unknown_encodings = face_recognition.face_encodings(rgb_small_img)
+                        
+                        if unknown_encodings:
+                            unknown_encoding = unknown_encodings[0]
+                            
+                            # Use cache instead of loading from disk
+                            cache_key = f"u_{user.id}"
+                            known_encoding = FACE_CACHE.get(cache_key)
+                            
+                            if known_encoding is None:
+                                # Try file-based cache key if standard ID key fails
+                                for k in FACE_CACHE:
+                                    if k.startswith('file:') and user.username in k:
+                                        known_encoding = FACE_CACHE[k]
+                                        break
+                            
+                            if known_encoding is not None:
+                                results = face_recognition.compare_faces([known_encoding], unknown_encoding, tolerance=TOLERANCE)
                                 if not results[0]:
                                     print(f"[WARNING] Face mismatch for {user.username}. capturing intruder...")
                                     try:
@@ -96,7 +110,10 @@ def login():
                 except Exception as e:
                     print(f"Face verification error: {e}")
             else:
-                print("[INFO] Login proceeded without face verification (Camera unavailable/skipped).")
+                    print("[INFO] Login proceeded without face verification (Camera unavailable/skipped).")
+            
+            # Memory cleanup
+            gc.collect()
             
 
             login_user(user)
@@ -185,8 +202,15 @@ def face_login():
     role = request.form.get('role', 'staff')
     
     try:
-        unknown_image = face_recognition.load_image_file(file)
-        unknown_encodings = face_recognition.face_encodings(unknown_image)
+        # Optimize: Resize image to reduce memory usage
+        img = cv2.imdecode(np.frombuffer(file.read(), np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            return jsonify({'status': 'fail', 'message': 'Invalid image'})
+            
+        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
+        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
+        
+        unknown_encodings = face_recognition.face_encodings(rgb_small_img)
         
         if not unknown_encodings:
             return jsonify({'status': 'fail', 'message': 'No face detected'})
@@ -248,6 +272,7 @@ def face_login():
                 return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please align better or try manual login.'})
                   
             login_user(best_match_user)
+            gc.collect()
             try:
                 from utils.logger import log_to_db
                 log_to_db(best_match_user.username, best_match_user.role, 'Authorized (Face Login)')
