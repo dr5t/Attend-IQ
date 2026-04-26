@@ -1,19 +1,22 @@
 from flask import Blueprint, request, jsonify, url_for, session
 from flask_login import login_user
-from models import User, Student, db
+from models import User, Student, db, LocationSettings, DepartmentRule, GeofenceZone, FaceAccuracyLog, Notification
 from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
-from utils.access_control import is_access_allowed
+from utils.access_control import is_access_allowed, get_active_class
 from utils.face_handler import load_directory_faces
-from utils.geo import calculate_distance
-from models import LocationSettings, DepartmentRule
+from utils.geo import calculate_distance, is_point_in_polygon
+from utils.logger import log_to_db
+from utils.email_sender import send_intruder_alert, send_email_async
 import face_recognition
 import os
 import numpy as np
 import datetime
+import threading
+import json
+import time
+import cv2
 
 smart_login_bp = Blueprint('smart_login', __name__)
-
-import threading
 
 FACE_CACHE = {}
 CACHE_LOCK = threading.Lock()
@@ -37,7 +40,6 @@ def refresh_face_cache():
                         path_lower = student.face_encoding_path.lower()
                         if path_lower.endswith('.pkl'):
                             import pickle
-
                             with open(student.face_encoding_path, 'rb') as f:
                                 encs = [pickle.load(f)]
                         else:
@@ -63,7 +65,6 @@ def refresh_face_cache():
 
 
 def get_head_pose(landmarks):
-    
     def get_centroid(points):
         x = sum(p[0] for p in points) / len(points)
         y = sum(p[1] for p in points) / len(points)
@@ -74,17 +75,11 @@ def get_head_pose(landmarks):
     right_eye = get_centroid(landmarks['right_eye'])
     chin = get_centroid(landmarks['chin'])
     
-    
-    d_left_eye_nose = np.linalg.norm(nose - left_eye)
-    d_right_eye_nose = np.linalg.norm(nose - right_eye)
-    
-    
     lx = nose[0] - left_eye[0]
     rx = right_eye[0] - nose[0]
     
     if rx == 0: rx = 0.001
     yaw_ratio = lx / rx
-    
     
     avg_eye_y = (left_eye[1] + right_eye[1]) / 2
     nose_y = nose[1]
@@ -95,7 +90,6 @@ def get_head_pose(landmarks):
     
     if nose_to_chin == 0: nose_to_chin = 0.001
     pitch_ratio = eye_to_nose / nose_to_chin
-    
     
     pose = 'center'
     if yaw_ratio > 2.0:
@@ -134,23 +128,6 @@ def global_face_login():
         if role == 'Super Admin':
             return True, ""
             
-        from models import DepartmentRule
-        from utils.geo import calculate_distance
-        if department:
-            dept_rule = DepartmentRule.query.filter_by(department_name=department).first()
-            if dept_rule and dept_rule.latitude and dept_rule.longitude:
-                try:
-                    dist = calculate_distance(float(user_lat), float(user_lng), dept_rule.latitude, dept_rule.longitude)
-                    if dist <= dept_rule.radius:
-                        session['current_micro_zone'] = f"{department} (Dept)"
-                        return True, ""
-                    else:
-                        return False, f"Outside {department} Anchor. ({int(dist)}m away, {int(dept_rule.radius)}m required)"
-                except Exception as e:
-                    return False, "Department location processing error."
-        from models import GeofenceZone
-        import json
-        from utils.geo import is_point_in_polygon
         zones = GeofenceZone.query.all()
         if zones:
             try:
@@ -168,7 +145,10 @@ def global_face_login():
 
     file = request.files['image']
     try:
-        unknown_image = face_recognition.load_image_file(file)
+        # Save image temporarily for CV2 processing if needed
+        temp_img_path = "temp_face.jpg"
+        file.save(temp_img_path)
+        unknown_image = face_recognition.load_image_file(temp_img_path)
         face_locations = face_recognition.face_locations(unknown_image)
         if not face_locations:
              return {'status': 'fail', 'message': 'Align face in frame...'}
@@ -182,7 +162,6 @@ def global_face_login():
          return {'status': 'fail', 'message': 'Align face in frame...'}
     
     unknown_encoding = unknown_encodings[0]
-    
     pending_user_id = session.get('pending_user_type_id')
     current_step = session.get('challenge_step', None)
     
@@ -194,20 +173,16 @@ def global_face_login():
              return {'status': 'fail', 'message': 'No registered faces.'}
 
         current_tolerance = float(os.environ.get('FACE_TOLERANCE', TOLERANCE))
-        
         face_distances = face_recognition.face_distance(known_encodings, unknown_encoding)
         best_match_index = np.argmin(face_distances)
         min_dist = face_distances[best_match_index]
         
-        # Accuracy Improvement: Check for ambiguity (two people looking very similar)
         if len(face_distances) > 1:
             sorted_dists = np.sort(face_distances)
             if (sorted_dists[1] - sorted_dists[0]) < 0.05:
-                return {'status': 'fail', 'message': 'Ambiguous match (two people detected). Please stand alone or align better.'}
+                return {'status': 'fail', 'message': 'Ambiguous match. Please stand alone.'}
         
         if min_dist <= current_tolerance:
-            # Accuracy Improvement: Log confidence level
-            is_high_confidence = min_dist <= HIGH_CONFIDENCE_THRESHOLD
             session.pop('unknown_start', None)
             session.pop('alert_sent', None)
             
@@ -217,18 +192,15 @@ def global_face_login():
             lighting = "Normal"
             if brightness < 60: lighting = "Dim"
             elif brightness > 190: lighting = "Bright"
+            
             if matched_distance > (current_tolerance - 0.05):
-                drift_count = session.get('drift_count', 0) + 1
-                session['drift_count'] = drift_count
+                session['drift_count'] = session.get('drift_count', 0) + 1
             else:
                 session.pop('drift_count', None) 
                 
             session['pending_user_type_id'] = matched_id
-            
-            session['challenge_sequence'] = [] # removed head turns
             session['challenge_step'] = 'blink'
-            session['target_blinks'] = 1 # Only 1 blink for max speed
-            
+            session['target_blinks'] = 1 
             session['blink_count'] = 0
             session['eye_state'] = 'open' 
             
@@ -240,8 +212,6 @@ def global_face_login():
                     if session.get('drift_count', 0) >= 3:
                         u.requires_reenrollment = True
                         db.session.commit()
-                        
-                from models import FaceAccuracyLog
                 log_entry = FaceAccuracyLog(user_type='staff_admin', user_name=display_name, euclidean_distance=matched_distance, lighting_condition=lighting)
                 db.session.add(log_entry)
                 db.session.commit()
@@ -253,8 +223,6 @@ def global_face_login():
                     if session.get('drift_count', 0) >= 3:
                         s.requires_reenrollment = True
                         db.session.commit()
-                        
-                from models import FaceAccuracyLog
                 log_entry = FaceAccuracyLog(user_type='student', user_name=display_name, euclidean_distance=matched_distance, lighting_condition=lighting)
                 db.session.add(log_entry)
                 db.session.commit()
@@ -265,52 +233,38 @@ def global_face_login():
             
             return {
                 'status': 'challenge', 
-                'message': f"Hi {display_name}. Blink {session.get('target_blinks', 1)} times to verify.",
+                'message': f"Hi {display_name}. Blink {session.get('target_blinks', 1)} time to verify.",
                 'step': 'blink'
             }
         
-        import time
-        from datetime import datetime
-        
         unknown_start = session.get('unknown_start')
         now = time.time()
-        elapsed = 0
-
         if unknown_start is None:
             session['unknown_start'] = now
             session['last_unknown_time'] = now
+            elapsed = 0
         else:
             last_time = session.get('last_unknown_time', now)
-            
             if now - float(last_time) > 5.0:
                  session['unknown_start'] = now
                  session['alert_sent'] = False
                  unknown_start = now 
-            
             session['last_unknown_time'] = now
             elapsed = now - float(unknown_start)
             
             if elapsed > 15:
                 if not session.get('alert_sent'):
                     try:
-                        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                        timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                         filename = f"intruder_{int(time.time())}.jpg"
                         intruder_dir = "intruders"
-                        if not os.path.exists(intruder_dir):
-                            os.makedirs(intruder_dir)
-                            
+                        if not os.path.exists(intruder_dir): os.makedirs(intruder_dir)
                         save_path = os.path.join(intruder_dir, filename)
                         
-                        import cv2
                         bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
                         cv2.imwrite(save_path, bgr_image)
-                        
-                        from utils.email_sender import send_intruder_alert
                         send_intruder_alert(save_path, timestamp)
-                        
                         session['alert_sent'] = True
-                        print(f"[ALERT] Intruder email sent for {filename}")
-                        from utils.logger import log_to_db
                         log_to_db("Unknown Person", "intruder", "Unauthorized", save_path)
                     except Exception as e:
                         print(f"[ERROR] Failed to send intruder alert: {e}")
@@ -325,8 +279,8 @@ def global_face_login():
             'status': 'fail', 
             'message': custom_msg, 
             'code': status_code,
-            'intruder_alert': (elapsed > 15) if elapsed else False,
-            'elapsed': int(elapsed) if elapsed else 0
+            'intruder_alert': (elapsed > 15),
+            'elapsed': int(elapsed)
         }
 
     face_landmarks_list = face_recognition.face_landmarks(unknown_image, face_locations)
@@ -337,35 +291,12 @@ def global_face_login():
     pose, yaw, pitch = get_head_pose(landmarks)
 
     msg = ""
-    target_blinks = session.get('target_blinks', 3)
-    challenge_sequence = session.get('challenge_sequence', [])
+    target_blinks = session.get('target_blinks', 1)
     
-    def get_next_step_msg():
-        if len(challenge_sequence) > 1:
-             next_pose = challenge_sequence[1]
-             direction = "<<" if next_pose == 'left' else ">>" if next_pose == 'right' else "^^" if next_pose == 'up' else "vv"
-             return next_pose, f"Good! Now Turn {next_pose.upper()} {direction}"
-        else:
-             return 'blink', f"Perfect! Now BLINK {target_blinks} times --"
-
-    if current_step in ['left', 'right', 'up', 'down']:
-        if pose == current_step:
-             if len(challenge_sequence) > 0:
-                 challenge_sequence.pop(0)
-                 session['challenge_sequence'] = challenge_sequence
-             
-             next_step, msg = get_next_step_msg()
-             session['challenge_step'] = next_step
-        else:
-             ratio = yaw if current_step in ['left', 'right'] else pitch
-             msg = f"Turn face {current_step.upper()} (Ratio: {ratio:.2f})"
-             
-    elif current_step == 'blink':
+    if current_step == 'blink':
         left_eye = landmarks['left_eye']
         right_eye = landmarks['right_eye']
-        ear_left = calculate_ear(left_eye)
-        ear_right = calculate_ear(right_eye)
-        ear = (ear_left + ear_right) / 2.0
+        ear = (calculate_ear(left_eye) + calculate_ear(right_eye)) / 2.0
         
         previous_state = session.get('eye_state', 'open')
         current_state = 'closed' if ear < 0.22 else 'open'
@@ -381,47 +312,36 @@ def global_face_login():
             matched_id = pending_user_id
             session.pop('pending_user_type_id', None)
             session.pop('challenge_step', None)
-            session.pop('challenge_sequence', None)
             session.pop('target_blinks', None)
             session.pop('blink_count', None)
             
             if matched_id.startswith('u_'):
-                user_id = int(matched_id.split('_')[1])
-                user = User.query.get(user_id)
+                user = User.query.get(int(matched_id.split('_')[1]))
                 if user:
                     loc_valid, loc_msg = validate_location(user.role, getattr(user, 'department', None))
-                    if not loc_valid:
-                        return {'status': 'fail', 'message': f'Location constraint failed: {loc_msg}'}
-                        
-                    from utils.logger import log_to_db
-                    entry_type = session.get('current_entry_type', 'IN')
-                    log_to_db(user.username, user.role, 'Authorized', entry_type=entry_type)
+                    if not loc_valid: return {'status': 'fail', 'message': f'Location constraint failed: {loc_msg}'}
+                    
+                    log_to_db(user.username, user.role, 'Authorized', entry_type=session.get('current_entry_type', 'IN'))
                     login_user(user)
-                    dest = url_for('admin.dashboard') if user.role in ['Super Admin', 'IT Admin', 'admin', 'Department Admin'] else url_for('staff.dashboard')
+                    dest = url_for('admin.dashboard') if user.role in ['Super Admin', 'IT Admin', 'Department Admin'] else url_for('staff.dashboard')
                     return {'status': 'success', 'redirect': dest}
 
             elif matched_id.startswith('s_'):
-                student_id = int(matched_id.split('_')[1])
-                student = Student.query.get(student_id)
+                student = Student.query.get(int(matched_id.split('_')[1]))
                 if student:
                     allowed, msg = is_access_allowed('student')
                     if not allowed: return {'status': 'fail', 'message': msg}
                     
-                    from utils.access_control import get_active_class
                     class_active, class_msg, active_class = get_active_class(student.department or "General")
                     if not class_active: return {'status': 'fail', 'message': class_msg}
                     
                     loc_valid, loc_msg = validate_location('Student', student.department)
-                    if not loc_valid:
-                        return {'status': 'fail', 'message': f'Location constraint failed: {loc_msg}'}
-                        
+                    if not loc_valid: return {'status': 'fail', 'message': f'Location constraint failed: {loc_msg}'}
+                    
                     login_user(student)
                     entry_type = session.get('current_entry_type', 'IN')
-                    
-                    rule = DepartmentRule.query.filter_by(department_name=student.department).first() if student.department else None
-                    if not rule:
-                         rule = DepartmentRule.query.filter_by(department_name='General').first()
-                         
+                    rule = DepartmentRule.query.filter_by(department_name=student.department).first() or DepartmentRule.query.filter_by(department_name='General').first()
+                          
                     flags = []
                     current_time_str = datetime.datetime.now().strftime("%H:%M")
                     if rule:
@@ -429,30 +349,23 @@ def global_face_login():
                               flags.append('LATE')
                          elif entry_type == 'OUT' and current_time_str < rule.early_exit_time:
                               flags.append('EARLY_EXIT')
-                              
+                    
                     flag_str = ', '.join(flags)
-
-                    from utils.logger import log_to_db
                     sub = active_class.subject if active_class else None
                     fac = active_class.faculty if active_class else None
                     rm = active_class.room if active_class else None
                     log_to_db(student.name, 'student', 'Authorized', entry_type=entry_type, flags=flag_str, subject=sub, faculty=fac, room=rm)
                     
                     if 'LATE' in flags:
-                        from utils.email_sender import send_email_async
-                        from models import db, Notification
-                        subject = f"Attendance Alert: Late Entry"
-                        body = f"Hello {student.name},\n\nYou have been marked as LATE today ({current_time_str}). The cutoff time for {student.department or 'General'} is {rule.late_time}."
-                        if student.email: send_email_async(student.email, subject, body)
+                        subj = "Attendance Alert: Late Entry"
+                        body = f"Hello {student.name},\n\nYou have been marked as LATE today ({current_time_str}). Cutoff was {rule.late_time}."
+                        if student.email: send_email_async(student.email, subj, body)
                         db.session.add(Notification(student_id=student.id, message=f"Late Entry marked at {current_time_str}."))
                         db.session.commit()
-                        
                     elif 'EARLY_EXIT' in flags:
-                        from utils.email_sender import send_email_async
-                        from models import db, Notification
-                        subject = f"Attendance Alert: Early Exit"
-                        body = f"Hello {student.name},\n\nYou have been marked for an EARLY EXIT today ({current_time_str}). You checked out before the required time of {rule.early_exit_time}."
-                        if student.email: send_email_async(student.email, subject, body)
+                        subj = "Attendance Alert: Early Exit"
+                        body = f"Hello {student.name},\n\nYou have been marked for an EARLY EXIT today ({current_time_str}). Required time was {rule.early_exit_time}."
+                        if student.email: send_email_async(student.email, subj, body)
                         db.session.add(Notification(student_id=student.id, message=f"Early Exit marked at {current_time_str}."))
                         db.session.commit()
 
@@ -460,61 +373,36 @@ def global_face_login():
             
             elif matched_id.startswith('file:'):
                  parts = matched_id.split(':')
-                 role = parts[1]
-                 name = parts[2]
-                 from utils.logger import log_to_db
-                 
+                 role, name = parts[1], parts[2]
                  if role == 'student':
                      s = Student.query.filter_by(name=name).first()
-                     if not s:
-                         return {'status': 'fail', 'message': 'Face recognized (File) but no Student account found. Contact Admin.'}
-                     
                      if s:
                         allowed, msg = is_access_allowed('student')
                         if not allowed: return {'status': 'fail', 'message': msg}
-                        
-                        from utils.access_control import get_active_class
                         class_active, class_msg, active_class = get_active_class(s.department or "General")
                         if not class_active: return {'status': 'fail', 'message': class_msg}
-                        
                         login_user(s)
-                        entry_type = session.get('current_entry_type', 'IN')
-                        
-                        sub = active_class.subject if active_class else None
-                        fac = active_class.faculty if active_class else None
-                        rm = active_class.room if active_class else None
-                        log_to_db(s.name, 'student', 'Authorized (File)', entry_type=entry_type, subject=sub, faculty=fac, room=rm)
+                        log_to_db(s.name, 'student', 'Authorized (File)', entry_type=session.get('current_entry_type', 'IN'), 
+                                  subject=active_class.subject if active_class else None,
+                                  faculty=active_class.faculty if active_class else None,
+                                  room=active_class.room if active_class else None)
                         return {'status': 'success', 'redirect': url_for('student.dashboard')}
-
                  elif role in ['staff', 'admin']:
                      u = User.query.filter_by(username=name).first()
-                     if not u:
-                         return {'status': 'fail', 'message': f'Face recognized (File) but no {role} account found. Contact Admin.'}
-                     
                      if u: 
                         login_user(u)
-                        entry_type = session.get('current_entry_type', 'IN')
-                        log_to_db(u.username, u.role, 'Authorized (File)', entry_type=entry_type)
-                        dest = url_for('admin.dashboard') if u.role in ['Super Admin', 'IT Admin', 'admin', 'Department Admin'] else url_for('staff.dashboard')
+                        log_to_db(u.username, u.role, 'Authorized (File)', entry_type=session.get('current_entry_type', 'IN'))
+                        dest = url_for('admin.dashboard') if u.role in ['Super Admin', 'IT Admin', 'Department Admin'] else url_for('staff.dashboard')
                         return {'status': 'success', 'redirect': dest}
-                 
-                 return {'status': 'fail', 'message': "Unknown Role Detected"}
-
             return {'status': 'fail', 'message': "Login Error"}
-            
         else:
             msg = f"Blink {target_blinks} times ({current_blink_count}/{target_blinks})"
 
-    return {
-        'status': 'challenge', 
-        'message': msg, 
-        'step': current_step
-    }
+    return {'status': 'challenge', 'message': msg, 'step': current_step}
 
 @smart_login_bp.route('/api/refresh_faces', methods=['GET'])
 def trigger_refresh_faces():
     global FACE_CACHE
     FACE_CACHE = {}
-    print("DEBUG: Triggering manual cache refresh...")
     refresh_face_cache()
     return {'status': 'success', 'message': 'Cache reloaded'}

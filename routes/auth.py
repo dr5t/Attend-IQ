@@ -55,10 +55,8 @@ def login():
                     print(f"[ERROR] Failed to create user during manual login: {e}")
 
         if user and check_password_hash(user.password_hash, password):
-            
             if 'face_image' in request.files and request.files['face_image'].filename != '':
                 face_file = request.files['face_image']
-                import face_recognition
                 try:
                     unknown_image = face_recognition.load_image_file(face_file)
                     unknown_encodings = face_recognition.face_encodings(unknown_image)
@@ -66,37 +64,32 @@ def login():
                     if unknown_encodings:
                         unknown_encoding = unknown_encodings[0]
                         if user.face_encoding_path and os.path.exists(user.face_encoding_path):
-                             known_image = face_recognition.load_image_file(user.face_encoding_path)
-                             known_encodings = face_recognition.face_encodings(known_image)
-                             if known_encodings:
-                                 from config import TOLERANCE
-                                 results = face_recognition.compare_faces([known_encodings[0]], unknown_encoding, tolerance=TOLERANCE)
-                                 if not results[0]:
-                                    
-                                     print(f"[WARNING] Face mismatch for {user.username}. capturing intruder...")
-                                     try:
-                                         import time
-                                         from datetime import datetime
-                                         import cv2
-                                         
-                                         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                                         filename = f"intruder_login_{int(time.time())}.jpg"
-                                         intruder_dir = "intruders"
-                                         if not os.path.exists(intruder_dir):
-                                             os.makedirs(intruder_dir)
-                                         
-                                         save_path = os.path.join(intruder_dir, filename)
-                                         bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
-                                         cv2.imwrite(save_path, bgr_image)
-                                         
-                                         from utils.email_sender import send_intruder_alert
-                                         send_intruder_alert(save_path, timestamp)
-                                     except Exception as ex:
-                                         print(f"Intruder capture error: {ex}")
-                             else:
-                                 print(f"[WARNING] No face encoding found for user {user.username}")
+                            known_image = face_recognition.load_image_file(user.face_encoding_path)
+                            known_encodings = face_recognition.face_encodings(known_image)
+                            if known_encodings:
+                                from config import TOLERANCE
+                                results = face_recognition.compare_faces([known_encodings[0]], unknown_encoding, tolerance=TOLERANCE)
+                                if not results[0]:
+                                    print(f"[WARNING] Face mismatch for {user.username}. capturing intruder...")
+                                    try:
+                                        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                                        filename = f"intruder_login_{int(time.time())}.jpg"
+                                        intruder_dir = "intruders"
+                                        if not os.path.exists(intruder_dir):
+                                            os.makedirs(intruder_dir)
+                                        
+                                        save_path = os.path.join(intruder_dir, filename)
+                                        bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
+                                        cv2.imwrite(save_path, bgr_image)
+                                        
+                                        from utils.email_sender import send_intruder_alert
+                                        send_intruder_alert(save_path, timestamp)
+                                    except Exception as ex:
+                                        print(f"Intruder capture error: {ex}")
+                            else:
+                                print(f"[WARNING] No face encoding found for user {user.username}")
                         else:
-                             print(f"[WARNING] No face path for user {user.username}")
+                            print(f"[WARNING] No face path for user {user.username}")
                     else:
                         print("[WARNING] No face detected in uploaded image.")
                 except Exception as e:
@@ -138,8 +131,10 @@ def logout():
 def re_enroll():
     if not getattr(current_user, 'requires_reenrollment', False):
         if hasattr(current_user, 'role'):
-            if current_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']: return redirect(url_for('admin.dashboard'))
-            else: return redirect(url_for('staff.dashboard'))
+            if current_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
+                return redirect(url_for('admin.dashboard'))
+            else:
+                return redirect(url_for('staff.dashboard'))
         return redirect(url_for('student.dashboard'))
         
     if request.method == 'POST':
@@ -150,21 +145,20 @@ def re_enroll():
         if file.filename == '':
             return jsonify({'status': 'fail', 'message': 'No photo selected'}), 400
              
-        import os, tempfile
+        import tempfile
         from werkzeug.utils import secure_filename
         from utils.camera import save_face_encoding
-        from models import db
         
         us_type = 'student' if hasattr(current_user, 'erp_id') else 'staff'
         us_id = current_user.erp_id if hasattr(current_user, 'erp_id') else current_user.username
         
-        filename = secure_filename(f"{current_user.name if hasattr(current_user, 'name') else current_user.username}_{us_id}_reenroll.jpg")
+        filename = secure_filename(f"{getattr(current_user, 'name', current_user.username)}_{us_id}_reenroll.jpg")
         temp_path = os.path.join(tempfile.gettempdir(), filename)
         file.save(temp_path)
         
         pkl_path = save_face_encoding(temp_path, us_type, f"reenroll_{us_id}")
         if not pkl_path:
-             return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
+            return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
              
         current_user.face_encoding_path = pkl_path
         current_user.requires_reenrollment = False
@@ -173,7 +167,8 @@ def re_enroll():
         try:
             from routes.smart_login import refresh_face_cache
             refresh_face_cache()
-        except: pass
+        except:
+            pass
         
         return jsonify({'status': 'success', 'redirect': url_for('index')})
         
@@ -182,87 +177,87 @@ def re_enroll():
 @auth_bp.route('/face_login', methods=['POST'])
 def face_login():
     if 'face_image' not in request.files:
-         return jsonify({'status': 'fail', 'message': 'No image received'})
+        return jsonify({'status': 'fail', 'message': 'No image received'})
     
     file = request.files['face_image']
     username_hint = request.form.get('username')
     role = request.form.get('role', 'staff')
     
-    import face_recognition
     try:
         unknown_image = face_recognition.load_image_file(file)
         unknown_encodings = face_recognition.face_encodings(unknown_image)
         
         if not unknown_encodings:
-             return jsonify({'status': 'fail', 'message': 'No face detected'})
+            return jsonify({'status': 'fail', 'message': 'No face detected'})
         
         unknown_encoding = unknown_encodings[0]
         
-        
         candidates = []
         if username_hint:
-             u = User.query.filter_by(username=username_hint).first()
-             if u: candidates.append(u)
+            u = User.query.filter_by(username=username_hint).first()
+            if u:
+                candidates.append(u)
         else:
-             if role == 'management':
-                 candidates = User.query.all()
-             else:
-                 candidates = User.query.filter(User.role == role).all()
+            if role == 'management':
+                candidates = User.query.all()
+            else:
+                candidates = User.query.filter(User.role == role).all()
              
         best_match_user = None
-        best_distance = float('inf')
-        second_best_distance = float('inf')
-        from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
+        best_distance = 1.0
+        second_best_distance = 1.0
+        from config import TOLERANCE
         
         for user in candidates:
             if user.face_encoding_path and os.path.exists(user.face_encoding_path):
                 known_image = face_recognition.load_image_file(user.face_encoding_path)
                 known_encodings = face_recognition.face_encodings(known_image)
                 if known_encodings:
-                     distances = face_recognition.face_distance([known_encodings[0]], unknown_encoding)
-                     if len(distances) > 0:
-                          dist = distances[0]
-                          if dist <= TOLERANCE:
-                              if dist < best_distance:
-                                  second_best_distance = best_distance
-                                  best_distance = dist
-                                  best_match_user = user
-                              elif dist < second_best_distance:
-                                  second_best_distance = dist
+                    distances = face_recognition.face_distance([known_encodings[0]], unknown_encoding)
+                    if len(distances) > 0:
+                        dist = distances[0]
+                        if dist <= TOLERANCE:
+                            if dist < best_distance:
+                                second_best_distance = best_distance
+                                best_distance = dist
+                                best_match_user = user
+                            elif dist < second_best_distance:
+                                second_best_distance = dist
                               
         if best_match_user:
-             # Accuracy Improvement: Check for ambiguity
-             if (second_best_distance - best_distance) < 0.05:
-                  return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please align better or try manual login.'})
+            # Accuracy Improvement: Check for ambiguity
+            if (second_best_distance - best_distance) < 0.05:
+                return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please align better or try manual login.'})
                   
-             login_user(best_match_user)
-             try:
-                 from utils.logger import log_to_db
-                 log_to_db(best_match_user.username, best_match_user.role, 'Authorized (Face Login)')
-             except: pass
-             
-             dest = url_for('admin.dashboard') if best_match_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin'] else url_for('staff.dashboard')
-             return jsonify({'status': 'success', 'redirect': dest})
+            login_user(best_match_user)
+            try:
+                from utils.logger import log_to_db
+                log_to_db(best_match_user.username, best_match_user.role, 'Authorized (Face Login)')
+            except:
+                pass
+            
+            if best_match_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
+                dest = url_for('admin.dashboard')
+            else:
+                dest = url_for('staff.dashboard')
+            return jsonify({'status': 'success', 'redirect': dest})
 
+        # Intruder alert logic if no match
         try:
-             import time
-             from datetime import datetime
-             import cv2
-             import numpy as np
-             
-             timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-             filename = f"intruder_facelogin_{int(time.time())}.jpg"
-             intruder_dir = "intruders"
-             if not os.path.exists(intruder_dir):
-                 os.makedirs(intruder_dir)
-             
-             save_path = os.path.join(intruder_dir, filename)
-             bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
-             cv2.imwrite(save_path, bgr_image)
-             
-             from utils.email_sender import send_intruder_alert
-             send_intruder_alert(save_path, timestamp)
-        except: pass
+            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            filename = f"intruder_facelogin_{int(time.time())}.jpg"
+            intruder_dir = "intruders"
+            if not os.path.exists(intruder_dir):
+                os.makedirs(intruder_dir)
+            
+            save_path = os.path.join(intruder_dir, filename)
+            bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
+            cv2.imwrite(save_path, bgr_image)
+            
+            from utils.email_sender import send_intruder_alert
+            send_intruder_alert(save_path, timestamp)
+        except Exception as e:
+            print(f"Intruder alert error: {e}")
 
         return jsonify({'status': 'fail', 'message': 'Face authentication failed.'})
         
@@ -273,9 +268,6 @@ def face_login():
 @auth_bp.route('/photo/<user_type>/<int:user_id>')
 @login_required
 def get_profile_photo(user_type, user_id):
-    import os
-    from flask import send_file
-    
     path = None
     if user_type == 'student':
         from models import Student
@@ -289,7 +281,7 @@ def get_profile_photo(user_type, user_id):
             path = user.face_encoding_path
             
     if path and os.path.exists(path):
+        from flask import send_file
         return send_file(os.path.abspath(path))
-    
     
     return redirect(url_for('static', filename='images/default_avatar.png'))

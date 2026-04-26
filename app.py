@@ -1,7 +1,6 @@
-from flask import Flask, render_template, redirect, url_for
+from flask import Flask, render_template
 from flask_login import LoginManager
-from models import db, User, Student, LocationSettings
-from config import SENDER_EMAIL
+from models import db, User, Student, Role, Permission
 import os
 from dotenv import load_dotenv
 
@@ -54,7 +53,8 @@ def create_app():
                 db.session.add(settings)
                 db.session.commit()
             return dict(sys_settings=settings)
-        except:
+        except Exception as e:
+            print(f"[ERROR] Context processor failed: {e}")
             return dict(sys_settings=None)
 
     return app
@@ -64,7 +64,7 @@ if __name__ == '__main__':
     with app.app_context():
         db.create_all()
         
-        from models import Role, Permission, User
+        
         role_perms = {
             'Super Admin': ['all'],
             'IT Admin': ['system_config', 'view_users', 'view_logs'],
