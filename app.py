@@ -30,13 +30,7 @@ def create_app():
         elif user_id.startswith('s_'):
             return Student.query.get(int(user_id.split('_')[1]))
         return None
-    from routes.auth import auth_bp
-    from routes.admin import admin_bp
-    from routes.staff import staff_bp
-    from routes.video_feed import video_bp
-    from routes.student import student_bp
-    from routes.smart_login import smart_login_bp
-    from routes.analytics import analytics_bp
+    from routes import auth_bp, admin_bp, staff_bp, video_bp, student_bp, smart_login_bp, analytics_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')

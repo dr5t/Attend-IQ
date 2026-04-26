@@ -2,9 +2,13 @@ from flask import Blueprint, render_template, redirect, url_for, request, flash,
 auth_bp = Blueprint('auth', __name__)
 
 from flask_login import login_user, logout_user, login_required, current_user
-from models import User
-from werkzeug.security import check_password_hash
+from models import User, db
+from werkzeug.security import check_password_hash, generate_password_hash
 import os
+import face_recognition
+import time
+import cv2
+from datetime import datetime
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -18,9 +22,6 @@ def login():
 
         user = User.query.filter_by(username=username).first()
         if not user:
-            import os
-            from werkzeug.security import generate_password_hash
-            from models import db
             found_role = None
             found_path = None
             
