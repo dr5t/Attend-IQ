@@ -147,7 +147,7 @@ def re_enroll():
              
         import tempfile
         from werkzeug.utils import secure_filename
-        from utils.camera import save_face_encoding
+        from utils.face_handler import save_face_encoding
         
         us_type = 'student' if hasattr(current_user, 'erp_id') else 'staff'
         us_id = current_user.erp_id if hasattr(current_user, 'erp_id') else current_user.username
@@ -203,26 +203,43 @@ def face_login():
             else:
                 candidates = User.query.filter(User.role == role).all()
              
+        from routes.smart_login import FACE_CACHE
+        if not FACE_CACHE:
+            from routes.smart_login import refresh_face_cache
+            refresh_face_cache()
+            
+        known_ids = list(FACE_CACHE.keys())
+        known_encodings = list(FACE_CACHE.values())
+        
+        if not known_encodings:
+             return jsonify({'status': 'fail', 'message': 'No registered faces found in cache.'})
+
         best_match_user = None
         best_distance = 1.0
         second_best_distance = 1.0
         from config import TOLERANCE
         
-        for user in candidates:
-            if user.face_encoding_path and os.path.exists(user.face_encoding_path):
-                known_image = face_recognition.load_image_file(user.face_encoding_path)
-                known_encodings = face_recognition.face_encodings(known_image)
-                if known_encodings:
-                    distances = face_recognition.face_distance([known_encodings[0]], unknown_encoding)
-                    if len(distances) > 0:
-                        dist = distances[0]
-                        if dist <= TOLERANCE:
-                            if dist < best_distance:
-                                second_best_distance = best_distance
-                                best_distance = dist
-                                best_match_user = user
-                            elif dist < second_best_distance:
-                                second_best_distance = dist
+        distances = face_recognition.face_distance(known_encodings, unknown_encoding)
+        if len(distances) > 0:
+            best_match_idx = np.argmin(distances)
+            best_distance = distances[best_match_idx]
+            
+            if best_distance <= TOLERANCE:
+                matched_id = known_ids[best_match_idx]
+                
+                # Accuracy Improvement: Check for ambiguity
+                if len(distances) > 1:
+                    sorted_dists = np.sort(distances)
+                    second_best_distance = sorted_dists[1]
+                    if (second_best_distance - best_distance) < 0.05:
+                         return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please stand alone or align better.'})
+
+                if matched_id.startswith('u_'):
+                    user_id = int(matched_id.split('_')[1])
+                    best_match_user = User.query.get(user_id)
+                elif matched_id.startswith('file:admin:') or matched_id.startswith('file:staff:'):
+                    username = matched_id.split(':')[-1]
+                    best_match_user = User.query.filter_by(username=username).first()
                               
         if best_match_user:
             # Accuracy Improvement: Check for ambiguity
