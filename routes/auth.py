@@ -1,10 +1,10 @@
 from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify
+auth_bp = Blueprint('auth', __name__)
+
 from flask_login import login_user, logout_user, login_required, current_user
 from models import User
 from werkzeug.security import check_password_hash
 import os
-
-auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
