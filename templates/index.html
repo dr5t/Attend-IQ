@@ -21,7 +21,7 @@
 
 
         <div id="status-text" class="mt-3 text-white h5" style="text-shadow: 0 0 5px black;">
-            Position face & Blink 3 times to verify
+            Position face &amp; Blink 3 times to verify
         </div>
 
         <div class="mt-3 bg-dark p-2 rounded d-inline-block border border-secondary">
@@ -47,7 +47,7 @@
                 <div style="position: relative; z-index: 1;">
                     <i class="bi bi-mortarboard fs-1 mb-3 text-info neon-text d-block"></i>
                     <h3 class="module-title text-info neon-text">Student Portal</h3>
-                    <p class="module-desc text-white-50">Login via Dr-D ID & Password</p>
+                    <p class="module-desc text-white-50">Login via Dr-D ID &amp; Password</p>
                     <div class="btn btn-outline-info w-100 fw-bold mt-3">Access Portal</div>
                 </div>
             </div>
@@ -62,7 +62,7 @@
                 <div style="position: relative; z-index: 1;">
                     <i class="bi bi-shield-lock fs-1 mb-3 text-warning neon-text d-block"></i>
                     <h3 class="module-title text-warning neon-text">Management Portal</h3>
-                    <p class="module-desc text-white-50">Admin & Faculty Login</p>
+                    <p class="module-desc text-white-50">Admin &amp; Faculty Login</p>
                     <div class="btn btn-outline-warning w-100 fw-bold mt-3">Secure Login</div>
                 </div>
             </div>
@@ -71,10 +71,6 @@
 </div>
 
 <script>
-    function navigateTo(url) {
-        window.location.href = url;
-    }
-
     document.addEventListener("DOMContentLoaded", () => {
         const video = document.getElementById('video');
         const canvas = document.getElementById('canvas');
@@ -88,16 +84,22 @@
 
         let scanning = true;
 
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
-            .then(stream => {
-                video.srcObject = stream;
-                console.log("Camera started");
-            })
-            .catch(err => {
-                console.error("Camera Error", err);
-                statusText.innerText = "Camera Access Denied by Browser Settings";
-                statusText.classList.add('text-danger');
-            });
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            console.error("Camera API not supported.");
+            statusText.innerText = "Camera API not supported in this browser";
+            statusText.classList.add('text-danger');
+        } else {
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
+                .then(stream => {
+                    video.srcObject = stream;
+                    console.log("Camera started");
+                })
+                .catch(err => {
+                    console.error("Camera Error", err);
+                    statusText.innerText = "Camera Access Denied by Browser Settings";
+                    statusText.classList.add('text-danger');
+                });
+        }
 
         let currentLat = null;
         let currentLng = null;
@@ -136,15 +138,15 @@
 
             ctxOverlay.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 
-            let cw = overlayCanvas.width;
-            let ch = overlayCanvas.height;
-            let cx = cw / 2;
-            let cy = ch / 2;
+            const cw = overlayCanvas.width;
+            const ch = overlayCanvas.height;
+            const cx = cw / 2;
+            const cy = ch / 2;
 
 
-            let scale = 1.0 + Math.sin(animationTime * 0.05) * 0.03;
-            let meshWidth = (cw * 0.6) * scale;
-            let meshHeight = (ch * 0.75) * scale;
+            const scale = 1.0 + Math.sin(animationTime * 0.05) * 0.03;
+            const meshWidth = (cw * 0.6) * scale;
+            const meshHeight = (ch * 0.75) * scale;
 
 
             const vertices = [
@@ -169,7 +171,7 @@
                 [17, 19], [18, 21], [16, 20]
             ];
 
-            let pulseOpacity = 0.5 + Math.sin(animationTime * 0.1) * 0.3;
+            const pulseOpacity = 0.5 + Math.sin(animationTime * 0.1) * 0.3;
 
 
             const meshColors = {
@@ -178,22 +180,22 @@
                 success: { stroke: `rgba(25, 135, 84, ${0.5 + pulseOpacity * 0.3})`, fill: `rgba(25, 255, 120, ${0.8 + pulseOpacity * 0.2})`, nodeSize: 3 },
                 intruder: { stroke: `rgba(220, 53, 69, ${0.5 + pulseOpacity * 0.4})`, fill: `rgba(255, 50, 50, ${0.8 + pulseOpacity * 0.2})`, nodeSize: 3 }
             };
-            let colors = meshColors[meshState] || meshColors.idle;
+            const colors = meshColors[meshState] || meshColors.idle;
 
             ctxOverlay.strokeStyle = colors.stroke;
             ctxOverlay.fillStyle = colors.fill;
             ctxOverlay.lineWidth = meshState === 'success' ? 2 : 1.5;
 
-            let mappedPoints = vertices.map(p => {
-                let px = cx + (p[0] - 0.5) * meshWidth;
-                let py = cy + (p[1] - 0.5) * meshHeight;
+            const mappedPoints = vertices.map(p => {
+                const px = cx + (p[0] - 0.5) * meshWidth;
+                const py = cy + (p[1] - 0.5) * meshHeight;
                 return [px, py];
             });
 
             ctxOverlay.beginPath();
             edges.forEach(edge => {
-                let p1 = mappedPoints[edge[0]];
-                let p2 = mappedPoints[edge[1]];
+                const p1 = mappedPoints[edge[0]];
+                const p2 = mappedPoints[edge[1]];
                 ctxOverlay.moveTo(p1[0], p1[1]);
                 ctxOverlay.lineTo(p2[0], p2[1]);
             });
@@ -216,7 +218,7 @@
 
         setInterval(() => {
             if (!scanning) return;
-            if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+            if (video.readyState !== 4) return; // 4 is HAVE_ENOUGH_DATA
 
             const context = canvas.getContext('2d');
             const maxWidth = 480;
@@ -236,7 +238,8 @@
                 formData.append('latitude', currentLat === null ? '' : currentLat);
                 formData.append('longitude', currentLng === null ? '' : currentLng);
 
-                const entryType = document.querySelector('input[name="entry_type_global"]:checked').value;
+                const entryTypeInput = document.querySelector('input[name="entry_type_global"]:checked');
+                const entryType = entryTypeInput ? entryTypeInput.value : 'IN';
                 formData.append('entry_type', entryType);
 
                 fetch("{{ url_for('smart_login.global_face_login') }}", {
