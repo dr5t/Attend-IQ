@@ -12,15 +12,15 @@
     <div class="col-md-6 text-center">
 
         <div class="scanner-container">
-            <video id="video" class="scanner-video" autoplay muted playsinline></video>
+            <video id="video" class="scanner-video" autoplay muted></video>
 
             <canvas id="overlay-mesh" class="scanner-overlay"></canvas>
             <div id="scanner-border" class="scanner-border scan-idle"></div>
-            <canvas id="canvas" style="display:none;"></canvas>
+            <canvas id="canvas" class="d-none"></canvas>
         </div>
 
 
-        <div id="status-text" class="mt-3 text-white h5" style="text-shadow: 0 0 5px black;">
+        <div id="status-text" class="mt-3 text-white h5 text-shadow-black">
             Position face &amp; Blink 3 times to verify
         </div>
 
@@ -39,12 +39,12 @@
 </div>
 <div class="row text-center justify-content-center">
 
-    <div class="col-md-5 mb-3" style="animation: fadeInUp 0.5s ease-out forwards; opacity: 0;">
+    <div class="col-md-5 mb-3 animate-fade-in-up">
         <a href="{{ url_for('student.login') }}" class="text-decoration-none d-block h-100">
             <div class="glass-card module-card module-cyan text-center h-100 position-relative overflow-hidden">
-                <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-1" style="opacity: 0.1; z-index: 0;">
+                <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-1 bg-opacity-10 z-0">
                 </div>
-                <div style="position: relative; z-index: 1;">
+                <div class="position-relative z-1">
                     <i class="bi bi-mortarboard fs-1 mb-3 text-info neon-text d-block"></i>
                     <h3 class="module-title text-info neon-text">Student Portal</h3>
                     <p class="module-desc text-white-50">Login via Dr-D ID &amp; Password</p>
@@ -54,12 +54,12 @@
         </a>
     </div>
 
-    <div class="col-md-5 mb-3" style="animation: fadeInUp 0.5s ease-out 0.2s forwards; opacity: 0;">
+    <div class="col-md-5 mb-3 animate-fade-in-up-delay">
         <a href="{{ url_for('auth.login', role='management') }}" class="text-decoration-none d-block h-100">
             <div class="glass-card module-card module-red text-center h-100 position-relative overflow-hidden">
-                <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-3" style="opacity: 0.1; z-index: 0;">
+                <div class="position-absolute top-0 start-0 w-100 h-100 liquid-bg-3 bg-opacity-10 z-0">
                 </div>
-                <div style="position: relative; z-index: 1;">
+                <div class="position-relative z-1">
                     <i class="bi bi-shield-lock fs-1 mb-3 text-warning neon-text d-block"></i>
                     <h3 class="module-title text-warning neon-text">Management Portal</h3>
                     <p class="module-desc text-white-50">Admin &amp; Faculty Login</p>
