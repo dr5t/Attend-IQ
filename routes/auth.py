@@ -8,6 +8,7 @@ import os
 import face_recognition
 import time
 import cv2
+import numpy as np
 from datetime import datetime
 
 @auth_bp.route('/login', methods=['GET', 'POST'])

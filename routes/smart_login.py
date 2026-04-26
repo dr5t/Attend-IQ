@@ -15,6 +15,7 @@ import threading
 import json
 import time
 import cv2
+import gc
 
 smart_login_bp = Blueprint('smart_login', __name__)
 
@@ -145,20 +146,36 @@ def global_face_login():
 
     file = request.files['image']
     try:
-        # Save image temporarily for CV2 processing if needed
+        from config import FRAME_RESIZE
+        # Save image temporarily
         temp_img_path = "temp_face.jpg"
         file.save(temp_img_path)
-        unknown_image = face_recognition.load_image_file(temp_img_path)
-        face_locations = face_recognition.face_locations(unknown_image)
+        
+        # Optimize: Resize image to reduce memory and CPU usage
+        img = cv2.imread(temp_img_path)
+        if img is None:
+            return {'status': 'error', 'message': 'Invalid image uploaded'}, 400
+            
+        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
+        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
+        
+        # Store for intruder alert (original resolution)
+        unknown_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        
+        face_locations = face_recognition.face_locations(rgb_small_img)
         if not face_locations:
+             # Cleanup
+             if os.path.exists(temp_img_path): os.remove(temp_img_path)
              return {'status': 'fail', 'message': 'Align face in frame...'}
 
-        unknown_encodings = face_recognition.face_encodings(unknown_image, face_locations)
+        unknown_encodings = face_recognition.face_encodings(rgb_small_img, face_locations)
     except Exception as e:
         print(f"DEBUG: Image processing error: {e}")
-        return {'status': 'error', 'message': 'Failed to process image'}, 400
+        if os.path.exists(temp_img_path): os.remove(temp_img_path)
+        return {'status': 'error', 'message': f'Processing error: {str(e)}'}, 400
     
     if not unknown_encodings:
+         if os.path.exists(temp_img_path): os.remove(temp_img_path)
          return {'status': 'fail', 'message': 'Align face in frame...'}
     
     unknown_encoding = unknown_encodings[0]
@@ -283,7 +300,9 @@ def global_face_login():
             'elapsed': int(elapsed)
         }
 
-    face_landmarks_list = face_recognition.face_landmarks(unknown_image, face_locations)
+    # Liveness Check / Challenge Step
+    # Landmarks need to be based on the same image used for encodings (rgb_small_img)
+    face_landmarks_list = face_recognition.face_landmarks(rgb_small_img, face_locations)
     if not face_landmarks_list:
         return {'status': 'challenge', 'message': "Keep face in frame..."}
     
@@ -397,6 +416,11 @@ def global_face_login():
             return {'status': 'fail', 'message': "Login Error"}
         else:
             msg = f"Blink {target_blinks} times ({current_blink_count}/{target_blinks})"
+
+    # Cleanup memory
+    if os.path.exists(temp_img_path):
+        os.remove(temp_img_path)
+    gc.collect()
 
     return {'status': 'challenge', 'message': msg, 'step': current_step}
 
