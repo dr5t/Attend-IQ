@@ -20,3 +20,4 @@ while true; do
         sleep 5
     fi
 done
+#cd /Users/shauryatiwari/attendance && ./run.sh 
