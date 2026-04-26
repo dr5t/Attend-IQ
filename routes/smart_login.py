@@ -52,6 +52,24 @@ def refresh_face_cache():
                     except Exception as e:
                         print(f"Error loading face for Student {student.name}: {e}")
 
+            users = User.query.filter(User.face_encoding_path.isnot(None)).all()
+            for user in users:
+                if user.face_encoding_path and os.path.exists(user.face_encoding_path):
+                    try:
+                        path_lower = user.face_encoding_path.lower()
+                        if path_lower.endswith('.pkl'):
+                            import pickle
+                            with open(user.face_encoding_path, 'rb') as f:
+                                encs = [pickle.load(f)]
+                        else:
+                            img = face_recognition.load_image_file(user.face_encoding_path)
+                            encs = face_recognition.face_encodings(img)
+                            
+                        if encs:
+                            temp_cache[f"u_{user.id}"] = encs[0]
+                    except Exception as e:
+                        print(f"Error loading face for User {user.username}: {e}")
+
             directory_faces = load_directory_faces()
             for role, faces in directory_faces.items():
                 for face in faces:
