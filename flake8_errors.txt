@@ -1,64 +1,1247 @@
-app.py:1:1: F401 'flask.redirect' imported but unused
-app.py:1:1: F401 'flask.url_for' imported but unused
-app.py:3:1: F401 'models.LocationSettings' imported but unused
-app.py:4:1: F401 'config.SENDER_EMAIL' imported but unused
-app.py:73:9: F811 redefinition of unused 'User' from line 3
-routes/admin.py:6:1: F401 'shutil' imported but unused
-routes/admin.py:9:1: F401 'models.AccessLog' imported but unused
-routes/admin.py:9:1: F401 'models.LocationSettings' imported but unused
-routes/admin.py:10:1: F401 'utils.logger.log_to_db' imported but unused
-routes/admin.py:13:1: F401 'config.TOLERANCE' imported but unused
-routes/admin.py:207:17: F811 redefinition of unused 'log_to_db' from line 10
-routes/admin.py:420:5: F811 redefinition of unused 'AccessLog' from line 9
-routes/admin.py:692:5: F401 'models.Student' imported but unused
-routes/admin.py:692:5: F811 redefinition of unused 'AccessLog' from line 9
-routes/admin.py:746:5: F811 redefinition of unused 'AccessLog' from line 9
-routes/admin.py:788:5: F811 redefinition of unused 'AccessLog' from line 9
-routes/analytics.py:178:5: F841 local variable 'dept_history' is assigned to but never used
-routes/auth.py:213:9: F401 'config.HIGH_CONFIDENCE_THRESHOLD' imported but unused
-routes/auth.py:216:44: F821 undefined name 'os'
-routes/auth.py:249:14: F401 'numpy as np' imported but unused
-routes/auth.py:254:21: F821 undefined name 'os'
-routes/auth.py:255:18: F821 undefined name 'os'
-routes/auth.py:257:26: F821 undefined name 'os'
-routes/smart_login.py:1:1: F401 'flask.jsonify' imported but unused
-routes/smart_login.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
-routes/smart_login.py:8:1: F401 'models.LocationSettings' imported but unused
-routes/smart_login.py:12:1: F401 'datetime' imported but unused
-routes/smart_login.py:78:5: F841 local variable 'd_left_eye_nose' is assigned to but never used
-routes/smart_login.py:79:5: F841 local variable 'd_right_eye_nose' is assigned to but never used
-routes/smart_login.py:138:9: F811 redefinition of unused 'calculate_distance' from line 7
-routes/smart_login.py:149:17: F841 local variable 'e' is assigned to but never used
-routes/smart_login.py:210:13: F841 local variable 'is_high_confidence' is assigned to but never used
-routes/smart_login.py:242:25: F821 undefined name 'db'
-routes/smart_login.py:246:17: F821 undefined name 'db'
-routes/smart_login.py:247:17: F821 undefined name 'db'
-routes/smart_login.py:255:25: F821 undefined name 'db'
-routes/smart_login.py:259:17: F821 undefined name 'db'
-routes/smart_login.py:260:17: F821 undefined name 'db'
-routes/smart_login.py:273:9: F811 redefinition of unused 'datetime' from line 12
-routes/student.py:1:1: F401 'flask.Response' imported but unused
-routes/student.py:2:1: F401 'flask_login.logout_user' imported but unused
-routes/student.py:4:1: F401 'models.LocationSettings' imported but unused
-routes/student.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
-routes/student.py:10:1: F401 'numpy as np' imported but unused
-routes/student.py:12:1: F401 'json' imported but unused
-routes/student.py:14:1: F401 'models.DepartmentRule' imported but unused
-routes/student.py:142:9: F811 redefinition of unused 'DepartmentRule' from line 14
-routes/student.py:143:9: F811 redefinition of unused 'calculate_distance' from line 7
-routes/student.py:144:9: F811 redefinition of unused 'json' from line 12
-routes/student.py:158:17: F841 local variable 'e' is assigned to but never used
-routes/student.py:253:1: F811 redefinition of unused 'db' from line 4
-routes/student.py:253:1: F811 redefinition of unused 'Student' from line 4
-routes/student.py:253:1: F811 redefinition of unused 'AccessLog' from line 4
-routes/student.py:253:1: F811 redefinition of unused 'Leave' from line 4
-routes/student.py:253:1: F811 redefinition of unused 'Notification' from line 4
-routes/student.py:253:1: F401 'models.AccessLog' imported but unused
-routes/video_feed.py:1:1: F401 'flask.render_template' imported but unused
-utils/access_control.py:1:1: F401 'flask_login.current_user' imported but unused
-utils/auth.py:5:1: F401 'os' imported but unused
-utils/cloud_sync.py:3:1: F401 'requests' imported but unused
-utils/cloud_sync.py:5:1: F401 'datetime.datetime' imported but unused
-utils/crypto.py:1:1: F401 'os' imported but unused
-utils/email_sender.py:3:1: F401 'config.RECEIVER_EMAIL' imported but unused
-utils/face_handler.py:3:1: F401 'cv2' imported but unused
+./app.py:1:1: F401 'flask.redirect' imported but unused
+./app.py:1:1: F401 'flask.url_for' imported but unused
+./app.py:3:1: F401 'models.LocationSettings' imported but unused
+./app.py:4:1: F401 'config.SENDER_EMAIL' imported but unused
+./app.py:13:80: E501 line too long (85 > 79 characters)
+./app.py:14:1: W293 blank line contains whitespace
+./app.py:21:1: W293 blank line contains whitespace
+./app.py:33:80: E501 line too long (102 > 79 characters)
+./app.py:39:43: E261 at least two spaces before inline comment
+./app.py:57:9: E722 do not use bare 'except'
+./app.py:62:1: E305 expected 2 blank lines after class or function definition, found 1
+./app.py:66:1: W293 blank line contains whitespace
+./app.py:67:9: F811 redefinition of unused 'User' from line 3
+./app.py:71:80: E501 line too long (84 > 79 characters)
+./app.py:81:1: W293 blank line contains whitespace
+./app.py:93:33: E701 multiple statements on one line (colon)
+./app.py:94:35: E701 multiple statements on one line (colon)
+./app.py:102:1: W293 blank line contains whitespace
+./app.py:104:1: W293 blank line contains whitespace
+./app.py:107:80: E501 line too long (106 > 79 characters)
+./config.py:12:20: W291 trailing whitespace
+./config.py:13:23: W291 trailing whitespace
+./create_admin.py:1:1: F401 'os' imported but unused
+./migrate_db.py:2:1: F401 'models.Notification' imported but unused
+./migrate_encryption.py:3:1: F401 'numpy as np' imported but unused
+./migrate_encryption.py:4:1: F401 'cryptography.fernet.Fernet' imported but unused
+./migrate_encryption.py:10:1: E302 expected 2 blank lines, found 1
+./migrate_encryption.py:14:1: W293 blank line contains whitespace
+./migrate_encryption.py:19:1: W293 blank line contains whitespace
+./migrate_encryption.py:23:1: W293 blank line contains whitespace
+./migrate_encryption.py:31:1: W293 blank line contains whitespace
+./migrate_encryption.py:36:1: W293 blank line contains whitespace
+./migrate_encryption.py:38:1: W293 blank line contains whitespace
+./migrate_encryption.py:48:1: W293 blank line contains whitespace
+./migrate_encryption.py:49:11: F541 f-string is missing placeholders
+./migrate_encryption.py:50:80: E501 line too long (88 > 79 characters)
+./migrate_encryption.py:52:1: E305 expected 2 blank lines after class or function definition, found 1
+./migrate_schema.py:14:1: E302 expected 2 blank lines, found 1
+./migrate_schema.py:18:1: E302 expected 2 blank lines, found 1
+./migrate_schema.py:19:80: E501 line too long (92 > 79 characters)
+./migrate_schema.py:21:1: E305 expected 2 blank lines after class or function definition, found 0
+./migrate_schema.py:22:80: E501 line too long (89 > 79 characters)
+./migrate_schema.py:25:80: E501 line too long (92 > 79 characters)
+./migrate_schema.py:32:80: E501 line too long (80 > 79 characters)
+./migrate_schema.py:35:80: E501 line too long (91 > 79 characters)
+./migrate_schema.py:49:80: E501 line too long (93 > 79 characters)
+./migrate_schema.py:52:80: E501 line too long (80 > 79 characters)
+./migrate_schema.py:55:80: E501 line too long (80 > 79 characters)
+./migrate_schema.py:78:80: E501 line too long (110 > 79 characters)
+./models.py:8:5: E128 continuation line under-indented for visual indent
+./models.py:8:80: E501 line too long (81 > 79 characters)
+./models.py:9:80: E501 line too long (92 > 79 characters)
+./models.py:12:1: E302 expected 2 blank lines, found 1
+./models.py:15:80: E501 line too long (92 > 79 characters)
+./models.py:16:9: E128 continuation line under-indented for visual indent
+./models.py:18:1: E302 expected 2 blank lines, found 1
+./models.py:22:1: E302 expected 2 blank lines, found 1
+./models.py:26:52: W291 trailing whitespace
+./models.py:40:1: W293 blank line contains whitespace
+./models.py:42:27: E701 multiple statements on one line (colon)
+./models.py:43:1: W293 blank line contains whitespace
+./models.py:45:35: E701 multiple statements on one line (colon)
+./models.py:48:1: E302 expected 2 blank lines, found 1
+./models.py:61:1: W293 blank line contains whitespace
+./models.py:69:1: E302 expected 2 blank lines, found 1
+./models.py:72:45: W291 trailing whitespace
+./models.py:73:36: W291 trailing whitespace
+./models.py:74:38: W291 trailing whitespace
+./models.py:75:46: W291 trailing whitespace
+./models.py:76:56: W291 trailing whitespace
+./models.py:77:61: W291 trailing whitespace
+./models.py:83:1: E302 expected 2 blank lines, found 1
+./models.py:89:56: W291 trailing whitespace
+./models.py:90:58: W291 trailing whitespace
+./models.py:91:56: W291 trailing whitespace
+./models.py:93:1: E302 expected 2 blank lines, found 1
+./models.py:101:1: E302 expected 2 blank lines, found 1
+./models.py:103:80: E501 line too long (83 > 79 characters)
+./models.py:108:1: W293 blank line contains whitespace
+./models.py:109:80: E501 line too long (111 > 79 characters)
+./models.py:111:1: E302 expected 2 blank lines, found 1
+./models.py:113:80: E501 line too long (83 > 79 characters)
+./models.py:119:80: E501 line too long (118 > 79 characters)
+./models.py:121:1: E302 expected 2 blank lines, found 1
+./models.py:127:1: E302 expected 2 blank lines, found 1
+./models.py:133:1: E302 expected 2 blank lines, found 1
+./models.py:143:1: E302 expected 2 blank lines, found 1
+./models.py:146:80: E501 line too long (118 > 79 characters)
+./models.py:148:1: E302 expected 2 blank lines, found 1
+./models.py:151:41: E261 at least two spaces before inline comment
+./routes/admin.py:6:1: F401 'shutil' imported but unused
+./routes/admin.py:9:1: F401 'models.AccessLog' imported but unused
+./routes/admin.py:9:1: F401 'models.LocationSettings' imported but unused
+./routes/admin.py:9:80: E501 line too long (95 > 79 characters)
+./routes/admin.py:10:1: F401 'utils.logger.log_to_db' imported but unused
+./routes/admin.py:13:1: F401 'config.TOLERANCE' imported but unused
+./routes/admin.py:17:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:20:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:24:1: E302 expected 2 blank lines, found 0
+./routes/admin.py:33:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:39:1: W293 blank line contains whitespace
+./routes/admin.py:45:80: E501 line too long (129 > 79 characters)
+./routes/admin.py:50:10: E111 indentation is not a multiple of 4
+./routes/admin.py:50:10: E117 over-indented
+./routes/admin.py:51:10: E111 indentation is not a multiple of 4
+./routes/admin.py:52:10: E111 indentation is not a multiple of 4
+./routes/admin.py:53:1: W293 blank line contains whitespace
+./routes/admin.py:54:10: E111 indentation is not a multiple of 4
+./routes/admin.py:55:10: E111 indentation is not a multiple of 4
+./routes/admin.py:55:80: E501 line too long (86 > 79 characters)
+./routes/admin.py:56:1: W293 blank line contains whitespace
+./routes/admin.py:57:10: E111 indentation is not a multiple of 4
+./routes/admin.py:58:14: E111 indentation is not a multiple of 4
+./routes/admin.py:59:14: E111 indentation is not a multiple of 4
+./routes/admin.py:60:1: W293 blank line contains whitespace
+./routes/admin.py:61:10: E111 indentation is not a multiple of 4
+./routes/admin.py:64:5: E303 too many blank lines (2)
+./routes/admin.py:65:35: W291 trailing whitespace
+./routes/admin.py:66:64: W291 trailing whitespace
+./routes/admin.py:72:1: W293 blank line contains whitespace
+./routes/admin.py:74:80: E501 line too long (83 > 79 characters)
+./routes/admin.py:75:1: W293 blank line contains whitespace
+./routes/admin.py:81:1: W293 blank line contains whitespace
+./routes/admin.py:82:80: E501 line too long (93 > 79 characters)
+./routes/admin.py:86:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:92:1: W293 blank line contains whitespace
+./routes/admin.py:102:80: E501 line too long (93 > 79 characters)
+./routes/admin.py:106:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:112:1: W293 blank line contains whitespace
+./routes/admin.py:114:1: W293 blank line contains whitespace
+./routes/admin.py:121:14: E111 indentation is not a multiple of 4
+./routes/admin.py:121:14: E117 over-indented
+./routes/admin.py:121:80: E501 line too long (134 > 79 characters)
+./routes/admin.py:122:14: E111 indentation is not a multiple of 4
+./routes/admin.py:126:21: W291 trailing whitespace
+./routes/admin.py:130:14: E111 indentation is not a multiple of 4
+./routes/admin.py:130:14: E117 over-indented
+./routes/admin.py:130:80: E501 line too long (84 > 79 characters)
+./routes/admin.py:131:18: E111 indentation is not a multiple of 4
+./routes/admin.py:132:22: E111 indentation is not a multiple of 4
+./routes/admin.py:133:18: E722 do not use bare 'except'
+./routes/admin.py:133:18: E111 indentation is not a multiple of 4
+./routes/admin.py:134:22: E111 indentation is not a multiple of 4
+./routes/admin.py:135:1: W293 blank line contains whitespace
+./routes/admin.py:136:14: E111 indentation is not a multiple of 4
+./routes/admin.py:137:14: E111 indentation is not a multiple of 4
+./routes/admin.py:138:14: E111 indentation is not a multiple of 4
+./routes/admin.py:139:1: W293 blank line contains whitespace
+./routes/admin.py:140:14: E111 indentation is not a multiple of 4
+./routes/admin.py:141:14: E111 indentation is not a multiple of 4
+./routes/admin.py:141:80: E501 line too long (90 > 79 characters)
+./routes/admin.py:142:1: W293 blank line contains whitespace
+./routes/admin.py:143:14: E111 indentation is not a multiple of 4
+./routes/admin.py:144:18: E111 indentation is not a multiple of 4
+./routes/admin.py:145:14: E111 indentation is not a multiple of 4
+./routes/admin.py:146:18: E111 indentation is not a multiple of 4
+./routes/admin.py:146:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:147:1: W293 blank line contains whitespace
+./routes/admin.py:148:1: W293 blank line contains whitespace
+./routes/admin.py:149:9: E303 too many blank lines (2)
+./routes/admin.py:150:80: E501 line too long (88 > 79 characters)
+./routes/admin.py:153:1: W293 blank line contains whitespace
+./routes/admin.py:156:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:159:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:161:1: W293 blank line contains whitespace
+./routes/admin.py:163:1: W293 blank line contains whitespace
+./routes/admin.py:166:1: W293 blank line contains whitespace
+./routes/admin.py:175:1: W293 blank line contains whitespace
+./routes/admin.py:183:1: W293 blank line contains whitespace
+./routes/admin.py:197:1: W293 blank line contains whitespace
+./routes/admin.py:206:1: W293 blank line contains whitespace
+./routes/admin.py:207:17: F811 redefinition of unused 'log_to_db' from line 10
+./routes/admin.py:208:80: E501 line too long (129 > 79 characters)
+./routes/admin.py:210:1: W293 blank line contains whitespace
+./routes/admin.py:212:1: W293 blank line contains whitespace
+./routes/admin.py:214:17: E701 multiple statements on one line (colon)
+./routes/admin.py:215:1: W293 blank line contains whitespace
+./routes/admin.py:216:80: E501 line too long (103 > 79 characters)
+./routes/admin.py:217:80: E501 line too long (90 > 79 characters)
+./routes/admin.py:219:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:228:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:234:1: W293 blank line contains whitespace
+./routes/admin.py:237:40: W291 trailing whitespace
+./routes/admin.py:238:44: W291 trailing whitespace
+./routes/admin.py:240:80: E501 line too long (121 > 79 characters)
+./routes/admin.py:245:1: W293 blank line contains whitespace
+./routes/admin.py:254:29: W291 trailing whitespace
+./routes/admin.py:255:1: W293 blank line contains whitespace
+./routes/admin.py:256:80: E501 line too long (82 > 79 characters)
+./routes/admin.py:260:1: W293 blank line contains whitespace
+./routes/admin.py:262:31: W291 trailing whitespace
+./routes/admin.py:263:25: W291 trailing whitespace
+./routes/admin.py:274:1: W293 blank line contains whitespace
+./routes/admin.py:276:80: E501 line too long (86 > 79 characters)
+./routes/admin.py:277:1: W293 blank line contains whitespace
+./routes/admin.py:281:9: E722 do not use bare 'except'
+./routes/admin.py:282:14: E111 indentation is not a multiple of 4
+./routes/admin.py:282:14: E117 over-indented
+./routes/admin.py:283:1: W293 blank line contains whitespace
+./routes/admin.py:284:80: E501 line too long (98 > 79 characters)
+./routes/admin.py:286:1: W293 blank line contains whitespace
+./routes/admin.py:289:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:295:1: W293 blank line contains whitespace
+./routes/admin.py:299:1: W293 blank line contains whitespace
+./routes/admin.py:304:1: W293 blank line contains whitespace
+./routes/admin.py:308:1: W293 blank line contains whitespace
+./routes/admin.py:312:1: W293 blank line contains whitespace
+./routes/admin.py:316:1: W293 blank line contains whitespace
+./routes/admin.py:323:1: W293 blank line contains whitespace
+./routes/admin.py:327:1: W293 blank line contains whitespace
+./routes/admin.py:332:1: W293 blank line contains whitespace
+./routes/admin.py:334:22: E111 indentation is not a multiple of 4
+./routes/admin.py:334:22: E117 over-indented
+./routes/admin.py:335:22: E111 indentation is not a multiple of 4
+./routes/admin.py:336:1: W293 blank line contains whitespace
+./routes/admin.py:341:1: W293 blank line contains whitespace
+./routes/admin.py:343:22: E111 indentation is not a multiple of 4
+./routes/admin.py:343:22: E117 over-indented
+./routes/admin.py:344:22: E111 indentation is not a multiple of 4
+./routes/admin.py:344:80: E501 line too long (84 > 79 characters)
+./routes/admin.py:345:22: E111 indentation is not a multiple of 4
+./routes/admin.py:346:1: W293 blank line contains whitespace
+./routes/admin.py:356:1: W293 blank line contains whitespace
+./routes/admin.py:358:22: E111 indentation is not a multiple of 4
+./routes/admin.py:358:22: E117 over-indented
+./routes/admin.py:359:22: E111 indentation is not a multiple of 4
+./routes/admin.py:360:22: E111 indentation is not a multiple of 4
+./routes/admin.py:370:1: W293 blank line contains whitespace
+./routes/admin.py:371:80: E501 line too long (82 > 79 characters)
+./routes/admin.py:376:10: E111 indentation is not a multiple of 4
+./routes/admin.py:376:10: E117 over-indented
+./routes/admin.py:377:14: E111 indentation is not a multiple of 4
+./routes/admin.py:378:14: E111 indentation is not a multiple of 4
+./routes/admin.py:379:10: E722 do not use bare 'except'
+./routes/admin.py:379:10: E111 indentation is not a multiple of 4
+./routes/admin.py:379:16: E701 multiple statements on one line (colon)
+./routes/admin.py:380:10: E111 indentation is not a multiple of 4
+./routes/admin.py:380:80: E501 line too long (112 > 79 characters)
+./routes/admin.py:381:1: W293 blank line contains whitespace
+./routes/admin.py:383:10: E111 indentation is not a multiple of 4
+./routes/admin.py:383:10: E117 over-indented
+./routes/admin.py:383:80: E501 line too long (101 > 79 characters)
+./routes/admin.py:384:10: E111 indentation is not a multiple of 4
+./routes/admin.py:384:36: W291 trailing whitespace
+./routes/admin.py:385:14: E111 indentation is not a multiple of 4
+./routes/admin.py:386:10: E111 indentation is not a multiple of 4
+./routes/admin.py:387:14: E111 indentation is not a multiple of 4
+./routes/admin.py:389:10: E111 indentation is not a multiple of 4
+./routes/admin.py:389:10: E117 over-indented
+./routes/admin.py:391:10: E111 indentation is not a multiple of 4
+./routes/admin.py:391:10: E117 over-indented
+./routes/admin.py:391:80: E501 line too long (104 > 79 characters)
+./routes/admin.py:392:1: W293 blank line contains whitespace
+./routes/admin.py:395:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:401:1: W293 blank line contains whitespace
+./routes/admin.py:404:80: E501 line too long (85 > 79 characters)
+./routes/admin.py:407:13: E722 do not use bare 'except'
+./routes/admin.py:411:80: E501 line too long (95 > 79 characters)
+./routes/admin.py:414:1: E302 expected 2 blank lines, found 0
+./routes/admin.py:419:1: W293 blank line contains whitespace
+./routes/admin.py:420:5: F811 redefinition of unused 'AccessLog' from line 9
+./routes/admin.py:422:1: W293 blank line contains whitespace
+./routes/admin.py:424:1: W293 blank line contains whitespace
+./routes/admin.py:426:80: E501 line too long (145 > 79 characters)
+./routes/admin.py:427:80: E501 line too long (141 > 79 characters)
+./routes/admin.py:428:80: E501 line too long (191 > 79 characters)
+./routes/admin.py:430:1: W293 blank line contains whitespace
+./routes/admin.py:431:80: E501 line too long (87 > 79 characters)
+./routes/admin.py:432:80: E501 line too long (84 > 79 characters)
+./routes/admin.py:433:1: W293 blank line contains whitespace
+./routes/admin.py:434:80: E501 line too long (118 > 79 characters)
+./routes/admin.py:436:1: E305 expected 2 blank lines after class or function definition, found 1
+./routes/admin.py:436:1: E402 module level import not at top of file
+./routes/admin.py:438:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:444:1: W293 blank line contains whitespace
+./routes/admin.py:448:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:454:1: W293 blank line contains whitespace
+./routes/admin.py:459:80: E501 line too long (100 > 79 characters)
+./routes/admin.py:461:1: W293 blank line contains whitespace
+./routes/admin.py:464:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:470:1: W293 blank line contains whitespace
+./routes/admin.py:473:1: W293 blank line contains whitespace
+./routes/admin.py:476:1: W293 blank line contains whitespace
+./routes/admin.py:479:80: E501 line too long (121 > 79 characters)
+./routes/admin.py:484:1: W293 blank line contains whitespace
+./routes/admin.py:485:80: E501 line too long (103 > 79 characters)
+./routes/admin.py:487:1: W293 blank line contains whitespace
+./routes/admin.py:490:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:493:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:495:1: W293 blank line contains whitespace
+./routes/admin.py:501:1: W293 blank line contains whitespace
+./routes/admin.py:502:80: E501 line too long (110 > 79 characters)
+./routes/admin.py:506:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:509:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:511:1: W293 blank line contains whitespace
+./routes/admin.py:515:1: W293 blank line contains whitespace
+./routes/admin.py:518:80: E501 line too long (87 > 79 characters)
+./routes/admin.py:519:13: E741 ambiguous variable name 'l'
+./routes/admin.py:523:80: E501 line too long (123 > 79 characters)
+./routes/admin.py:524:80: E501 line too long (91 > 79 characters)
+./routes/admin.py:525:1: W293 blank line contains whitespace
+./routes/admin.py:527:80: E501 line too long (91 > 79 characters)
+./routes/admin.py:528:13: E741 ambiguous variable name 'l'
+./routes/admin.py:532:80: E501 line too long (122 > 79 characters)
+./routes/admin.py:533:80: E501 line too long (90 > 79 characters)
+./routes/admin.py:534:1: W293 blank line contains whitespace
+./routes/admin.py:536:1: E302 expected 2 blank lines, found 0
+./routes/admin.py:542:1: W293 blank line contains whitespace
+./routes/admin.py:545:1: W293 blank line contains whitespace
+./routes/admin.py:559:17: E722 do not use bare 'except'
+./routes/admin.py:561:1: W293 blank line contains whitespace
+./routes/admin.py:564:1: E305 expected 2 blank lines after class or function definition, found 1
+./routes/admin.py:564:1: E402 module level import not at top of file
+./routes/admin.py:566:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:574:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:579:1: W293 blank line contains whitespace
+./routes/admin.py:582:1: W293 blank line contains whitespace
+./routes/admin.py:587:1: W293 blank line contains whitespace
+./routes/admin.py:589:80: E501 line too long (81 > 79 characters)
+./routes/admin.py:591:1: W293 blank line contains whitespace
+./routes/admin.py:595:80: E501 line too long (101 > 79 characters)
+./routes/admin.py:598:80: E501 line too long (111 > 79 characters)
+./routes/admin.py:599:80: E501 line too long (81 > 79 characters)
+./routes/admin.py:602:1: W293 blank line contains whitespace
+./routes/admin.py:609:80: E501 line too long (112 > 79 characters)
+./routes/admin.py:611:1: W293 blank line contains whitespace
+./routes/admin.py:613:1: W293 blank line contains whitespace
+./routes/admin.py:615:80: E501 line too long (113 > 79 characters)
+./routes/admin.py:617:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:623:1: W293 blank line contains whitespace
+./routes/admin.py:626:1: W293 blank line contains whitespace
+./routes/admin.py:633:1: W293 blank line contains whitespace
+./routes/admin.py:637:1: W293 blank line contains whitespace
+./routes/admin.py:641:1: W293 blank line contains whitespace
+./routes/admin.py:643:80: E501 line too long (88 > 79 characters)
+./routes/admin.py:647:1: W293 blank line contains whitespace
+./routes/admin.py:649:1: W293 blank line contains whitespace
+./routes/admin.py:660:21: W291 trailing whitespace
+./routes/admin.py:664:1: W293 blank line contains whitespace
+./routes/admin.py:672:1: W293 blank line contains whitespace
+./routes/admin.py:674:1: W293 blank line contains whitespace
+./routes/admin.py:678:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:681:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:686:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:689:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:691:1: W293 blank line contains whitespace
+./routes/admin.py:692:5: F401 'models.Student' imported but unused
+./routes/admin.py:692:5: F811 redefinition of unused 'AccessLog' from line 9
+./routes/admin.py:694:1: W293 blank line contains whitespace
+./routes/admin.py:696:80: E501 line too long (83 > 79 characters)
+./routes/admin.py:700:80: E501 line too long (92 > 79 characters)
+./routes/admin.py:701:1: W293 blank line contains whitespace
+./routes/admin.py:709:1: W293 blank line contains whitespace
+./routes/admin.py:710:80: E501 line too long (96 > 79 characters)
+./routes/admin.py:712:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:715:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:717:1: W293 blank line contains whitespace
+./routes/admin.py:720:1: W293 blank line contains whitespace
+./routes/admin.py:722:1: W293 blank line contains whitespace
+./routes/admin.py:726:80: E501 line too long (135 > 79 characters)
+./routes/admin.py:727:80: E501 line too long (113 > 79 characters)
+./routes/admin.py:728:80: E501 line too long (88 > 79 characters)
+./routes/admin.py:731:80: E501 line too long (86 > 79 characters)
+./routes/admin.py:732:80: E501 line too long (82 > 79 characters)
+./routes/admin.py:733:1: W293 blank line contains whitespace
+./routes/admin.py:737:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:740:80: E501 line too long (80 > 79 characters)
+./routes/admin.py:742:1: W293 blank line contains whitespace
+./routes/admin.py:746:5: F811 redefinition of unused 'AccessLog' from line 9
+./routes/admin.py:748:1: W293 blank line contains whitespace
+./routes/admin.py:749:80: E501 line too long (83 > 79 characters)
+./routes/admin.py:750:1: W293 blank line contains whitespace
+./routes/admin.py:754:80: E501 line too long (92 > 79 characters)
+./routes/admin.py:755:1: W293 blank line contains whitespace
+./routes/admin.py:763:1: W293 blank line contains whitespace
+./routes/admin.py:767:1: W293 blank line contains whitespace
+./routes/admin.py:775:1: W293 blank line contains whitespace
+./routes/admin.py:779:80: E501 line too long (128 > 79 characters)
+./routes/admin.py:781:1: W293 blank line contains whitespace
+./routes/admin.py:782:1: E302 expected 2 blank lines, found 1
+./routes/admin.py:787:1: W293 blank line contains whitespace
+./routes/admin.py:788:5: F811 redefinition of unused 'AccessLog' from line 9
+./routes/admin.py:790:1: W293 blank line contains whitespace
+./routes/admin.py:799:80: E501 line too long (87 > 79 characters)
+./routes/admin.py:801:80: E501 line too long (110 > 79 characters)
+./routes/admin.py:803:1: W293 blank line contains whitespace
+./routes/admin.py:804:80: E501 line too long (96 > 79 characters)
+./routes/analytics.py:10:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:12:1: W293 blank line contains whitespace
+./routes/analytics.py:14:80: E501 line too long (85 > 79 characters)
+./routes/analytics.py:15:80: E501 line too long (81 > 79 characters)
+./routes/analytics.py:16:80: E501 line too long (81 > 79 characters)
+./routes/analytics.py:18:80: E501 line too long (109 > 79 characters)
+./routes/analytics.py:25:1: W293 blank line contains whitespace
+./routes/analytics.py:31:80: E501 line too long (81 > 79 characters)
+./routes/analytics.py:32:1: W293 blank line contains whitespace
+./routes/analytics.py:35:1: W293 blank line contains whitespace
+./routes/analytics.py:40:30: E701 multiple statements on one line (colon)
+./routes/analytics.py:41:30: E701 multiple statements on one line (colon)
+./routes/analytics.py:42:30: E701 multiple statements on one line (colon)
+./routes/analytics.py:43:65: E701 multiple statements on one line (colon)
+./routes/analytics.py:43:80: E501 line too long (94 > 79 characters)
+./routes/analytics.py:49:1: W293 blank line contains whitespace
+./routes/analytics.py:53:51: W291 trailing whitespace
+./routes/analytics.py:70:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:75:1: W293 blank line contains whitespace
+./routes/analytics.py:76:80: E501 line too long (110 > 79 characters)
+./routes/analytics.py:77:1: W293 blank line contains whitespace
+./routes/analytics.py:79:5: E303 too many blank lines (2)
+./routes/analytics.py:81:80: E501 line too long (143 > 79 characters)
+./routes/analytics.py:88:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:92:1: W293 blank line contains whitespace
+./routes/analytics.py:93:80: E501 line too long (91 > 79 characters)
+./routes/analytics.py:95:10: E111 indentation is not a multiple of 4
+./routes/analytics.py:95:10: E117 over-indented
+./routes/analytics.py:96:10: E111 indentation is not a multiple of 4
+./routes/analytics.py:97:10: E111 indentation is not a multiple of 4
+./routes/analytics.py:98:1: W293 blank line contains whitespace
+./routes/analytics.py:100:80: E501 line too long (121 > 79 characters)
+./routes/analytics.py:102:14: E111 indentation is not a multiple of 4
+./routes/analytics.py:102:14: E117 over-indented
+./routes/analytics.py:102:80: E501 line too long (85 > 79 characters)
+./routes/analytics.py:103:1: W293 blank line contains whitespace
+./routes/analytics.py:105:80: E501 line too long (148 > 79 characters)
+./routes/analytics.py:106:80: E501 line too long (103 > 79 characters)
+./routes/analytics.py:107:1: W293 blank line contains whitespace
+./routes/analytics.py:110:80: E501 line too long (184 > 79 characters)
+./routes/analytics.py:111:80: E501 line too long (95 > 79 characters)
+./routes/analytics.py:116:35: W291 trailing whitespace
+./routes/analytics.py:117:46: W291 trailing whitespace
+./routes/analytics.py:118:80: E501 line too long (87 > 79 characters)
+./routes/analytics.py:120:1: W293 blank line contains whitespace
+./routes/analytics.py:123:80: E501 line too long (95 > 79 characters)
+./routes/analytics.py:126:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:131:1: W293 blank line contains whitespace
+./routes/analytics.py:140:1: W293 blank line contains whitespace
+./routes/analytics.py:141:80: E501 line too long (86 > 79 characters)
+./routes/analytics.py:142:1: W293 blank line contains whitespace
+./routes/analytics.py:150:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:154:1: W293 blank line contains whitespace
+./routes/analytics.py:165:1: W293 blank line contains whitespace
+./routes/analytics.py:167:80: E501 line too long (84 > 79 characters)
+./routes/analytics.py:172:80: E501 line too long (163 > 79 characters)
+./routes/analytics.py:176:1: W293 blank line contains whitespace
+./routes/analytics.py:178:5: F841 local variable 'dept_history' is assigned to but never used
+./routes/analytics.py:182:29: E741 ambiguous variable name 'l'
+./routes/analytics.py:183:1: W293 blank line contains whitespace
+./routes/analytics.py:189:51: W291 trailing whitespace
+./routes/analytics.py:192:80: E501 line too long (88 > 79 characters)
+./routes/analytics.py:196:1: W293 blank line contains whitespace
+./routes/analytics.py:203:1: W293 blank line contains whitespace
+./routes/analytics.py:205:80: E501 line too long (87 > 79 characters)
+./routes/analytics.py:212:80: E501 line too long (115 > 79 characters)
+./routes/analytics.py:214:80: E501 line too long (91 > 79 characters)
+./routes/analytics.py:217:80: E501 line too long (82 > 79 characters)
+./routes/analytics.py:220:1: W293 blank line contains whitespace
+./routes/analytics.py:229:31: E701 multiple statements on one line (colon)
+./routes/analytics.py:230:1: W293 blank line contains whitespace
+./routes/analytics.py:233:46: W291 trailing whitespace
+./routes/analytics.py:236:80: E501 line too long (89 > 79 characters)
+./routes/analytics.py:237:80: E501 line too long (86 > 79 characters)
+./routes/analytics.py:243:80: E501 line too long (135 > 79 characters)
+./routes/analytics.py:247:80: E501 line too long (113 > 79 characters)
+./routes/analytics.py:249:1: W293 blank line contains whitespace
+./routes/analytics.py:250:80: E501 line too long (146 > 79 characters)
+./routes/analytics.py:254:1: W293 blank line contains whitespace
+./routes/analytics.py:259:80: E501 line too long (146 > 79 characters)
+./routes/analytics.py:263:1: E302 expected 2 blank lines, found 1
+./routes/analytics.py:267:1: W293 blank line contains whitespace
+./routes/analytics.py:272:1: W293 blank line contains whitespace
+./routes/analytics.py:278:1: W293 blank line contains whitespace
+./routes/auth.py:1:80: E501 line too long (88 > 79 characters)
+./routes/auth.py:4:1: E402 module level import not at top of file
+./routes/auth.py:5:1: E402 module level import not at top of file
+./routes/auth.py:6:1: E402 module level import not at top of file
+./routes/auth.py:7:1: E402 module level import not at top of file
+./routes/auth.py:8:1: F401 'face_recognition' imported but unused
+./routes/auth.py:8:1: E402 module level import not at top of file
+./routes/auth.py:9:1: F401 'time' imported but unused
+./routes/auth.py:9:1: E402 module level import not at top of file
+./routes/auth.py:10:1: F401 'cv2' imported but unused
+./routes/auth.py:10:1: E402 module level import not at top of file
+./routes/auth.py:11:1: F401 'datetime.datetime' imported but unused
+./routes/auth.py:11:1: E402 module level import not at top of file
+./routes/auth.py:13:1: E302 expected 2 blank lines, found 1
+./routes/auth.py:18:1: W293 blank line contains whitespace
+./routes/auth.py:27:1: W293 blank line contains whitespace
+./routes/auth.py:29:80: E501 line too long (84 > 79 characters)
+./routes/auth.py:36:80: E501 line too long (88 > 79 characters)
+./routes/auth.py:41:1: W293 blank line contains whitespace
+./routes/auth.py:45:80: E501 line too long (123 > 79 characters)
+./routes/auth.py:48:1: W293 blank line contains whitespace
+./routes/auth.py:52:1: W293 blank line contains whitespace
+./routes/auth.py:53:80: E501 line too long (101 > 79 characters)
+./routes/auth.py:55:80: E501 line too long (84 > 79 characters)
+./routes/auth.py:58:1: W293 blank line contains whitespace
+./routes/auth.py:59:80: E501 line too long (92 > 79 characters)
+./routes/auth.py:61:17: F811 redefinition of unused 'face_recognition' from line 8
+./routes/auth.py:64:80: E501 line too long (86 > 79 characters)
+./routes/auth.py:65:1: W293 blank line contains whitespace
+./routes/auth.py:68:80: E501 line too long (95 > 79 characters)
+./routes/auth.py:69:30: E111 indentation is not a multiple of 4
+./routes/auth.py:69:30: E117 over-indented
+./routes/auth.py:69:80: E501 line too long (100 > 79 characters)
+./routes/auth.py:70:30: E111 indentation is not a multiple of 4
+./routes/auth.py:70:80: E501 line too long (91 > 79 characters)
+./routes/auth.py:71:30: E111 indentation is not a multiple of 4
+./routes/auth.py:72:34: E111 indentation is not a multiple of 4
+./routes/auth.py:73:34: E111 indentation is not a multiple of 4
+./routes/auth.py:73:80: E501 line too long (134 > 79 characters)
+./routes/auth.py:74:34: E111 indentation is not a multiple of 4
+./routes/auth.py:75:1: W293 blank line contains whitespace
+./routes/auth.py:76:38: E111 indentation is not a multiple of 4
+./routes/auth.py:76:80: E501 line too long (113 > 79 characters)
+./routes/auth.py:77:38: E111 indentation is not a multiple of 4
+./routes/auth.py:78:42: F811 redefinition of unused 'time' from line 9
+./routes/auth.py:78:42: E111 indentation is not a multiple of 4
+./routes/auth.py:79:42: F811 redefinition of unused 'datetime' from line 11
+./routes/auth.py:79:42: E111 indentation is not a multiple of 4
+./routes/auth.py:80:42: F811 redefinition of unused 'cv2' from line 10
+./routes/auth.py:80:42: E111 indentation is not a multiple of 4
+./routes/auth.py:81:1: W293 blank line contains whitespace
+./routes/auth.py:82:42: E111 indentation is not a multiple of 4
+./routes/auth.py:82:80: E501 line too long (97 > 79 characters)
+./routes/auth.py:83:42: E111 indentation is not a multiple of 4
+./routes/auth.py:83:80: E501 line too long (92 > 79 characters)
+./routes/auth.py:84:42: E111 indentation is not a multiple of 4
+./routes/auth.py:85:42: E111 indentation is not a multiple of 4
+./routes/auth.py:86:46: E111 indentation is not a multiple of 4
+./routes/auth.py:87:1: W293 blank line contains whitespace
+./routes/auth.py:88:42: E111 indentation is not a multiple of 4
+./routes/auth.py:88:80: E501 line too long (89 > 79 characters)
+./routes/auth.py:89:42: E111 indentation is not a multiple of 4
+./routes/auth.py:89:80: E501 line too long (99 > 79 characters)
+./routes/auth.py:90:42: E111 indentation is not a multiple of 4
+./routes/auth.py:91:1: W293 blank line contains whitespace
+./routes/auth.py:92:42: E111 indentation is not a multiple of 4
+./routes/auth.py:92:80: E501 line too long (91 > 79 characters)
+./routes/auth.py:93:42: E111 indentation is not a multiple of 4
+./routes/auth.py:93:80: E501 line too long (82 > 79 characters)
+./routes/auth.py:94:38: E111 indentation is not a multiple of 4
+./routes/auth.py:95:42: E111 indentation is not a multiple of 4
+./routes/auth.py:96:30: E111 indentation is not a multiple of 4
+./routes/auth.py:97:34: E111 indentation is not a multiple of 4
+./routes/auth.py:97:80: E501 line too long (100 > 79 characters)
+./routes/auth.py:99:30: E111 indentation is not a multiple of 4
+./routes/auth.py:99:30: E117 over-indented
+./routes/auth.py:99:80: E501 line too long (86 > 79 characters)
+./routes/auth.py:105:80: E501 line too long (103 > 79 characters)
+./routes/auth.py:106:1: W293 blank line contains whitespace
+./routes/auth.py:108:13: E303 too many blank lines (2)
+./routes/auth.py:114:1: W293 blank line contains whitespace
+./routes/auth.py:117:80: E501 line too long (82 > 79 characters)
+./routes/auth.py:118:1: W293 blank line contains whitespace
+./routes/auth.py:119:80: E501 line too long (93 > 79 characters)
+./routes/auth.py:125:80: E501 line too long (94 > 79 characters)
+./routes/auth.py:130:1: E302 expected 2 blank lines, found 1
+./routes/auth.py:136:1: E302 expected 2 blank lines, found 1
+./routes/auth.py:141:80: E501 line too long (145 > 79 characters)
+./routes/auth.py:141:101: E701 multiple statements on one line (colon)
+./routes/auth.py:142:17: E701 multiple statements on one line (colon)
+./routes/auth.py:144:1: W293 blank line contains whitespace
+./routes/auth.py:147:80: E501 line too long (84 > 79 characters)
+./routes/auth.py:148:1: W293 blank line contains whitespace
+./routes/auth.py:151:80: E501 line too long (83 > 79 characters)
+./routes/auth.py:152:1: W293 blank line contains whitespace
+./routes/auth.py:153:18: E401 multiple imports on one line
+./routes/auth.py:157:1: W293 blank line contains whitespace
+./routes/auth.py:159:80: E501 line too long (97 > 79 characters)
+./routes/auth.py:160:1: W293 blank line contains whitespace
+./routes/auth.py:161:80: E501 line too long (139 > 79 characters)
+./routes/auth.py:164:1: W293 blank line contains whitespace
+./routes/auth.py:167:14: E111 indentation is not a multiple of 4
+./routes/auth.py:167:14: E117 over-indented
+./routes/auth.py:167:80: E501 line too long (104 > 79 characters)
+./routes/auth.py:168:1: W293 blank line contains whitespace
+./routes/auth.py:172:1: W293 blank line contains whitespace
+./routes/auth.py:176:9: E722 do not use bare 'except'
+./routes/auth.py:176:15: E701 multiple statements on one line (colon)
+./routes/auth.py:177:1: W293 blank line contains whitespace
+./routes/auth.py:179:1: W293 blank line contains whitespace
+./routes/auth.py:182:1: E302 expected 2 blank lines, found 1
+./routes/auth.py:185:10: E111 indentation is not a multiple of 4
+./routes/auth.py:185:10: E117 over-indented
+./routes/auth.py:186:1: W293 blank line contains whitespace
+./routes/auth.py:190:1: W293 blank line contains whitespace
+./routes/auth.py:191:5: F811 redefinition of unused 'face_recognition' from line 8
+./routes/auth.py:195:1: W293 blank line contains whitespace
+./routes/auth.py:197:14: E111 indentation is not a multiple of 4
+./routes/auth.py:197:14: E117 over-indented
+./routes/auth.py:198:1: W293 blank line contains whitespace
+./routes/auth.py:200:1: W293 blank line contains whitespace
+./routes/auth.py:201:1: W293 blank line contains whitespace
+./routes/auth.py:202:9: E303 too many blank lines (2)
+./routes/auth.py:204:14: E111 indentation is not a multiple of 4
+./routes/auth.py:204:14: E117 over-indented
+./routes/auth.py:205:14: E111 indentation is not a multiple of 4
+./routes/auth.py:205:18: E701 multiple statements on one line (colon)
+./routes/auth.py:207:14: E111 indentation is not a multiple of 4
+./routes/auth.py:207:14: E117 over-indented
+./routes/auth.py:208:18: E111 indentation is not a multiple of 4
+./routes/auth.py:209:14: E111 indentation is not a multiple of 4
+./routes/auth.py:210:18: E111 indentation is not a multiple of 4
+./routes/auth.py:211:1: W293 blank line contains whitespace
+./routes/auth.py:215:9: F401 'config.HIGH_CONFIDENCE_THRESHOLD' imported but unused
+./routes/auth.py:216:1: W293 blank line contains whitespace
+./routes/auth.py:218:80: E501 line too long (83 > 79 characters)
+./routes/auth.py:219:80: E501 line too long (87 > 79 characters)
+./routes/auth.py:222:22: E111 indentation is not a multiple of 4
+./routes/auth.py:222:22: E117 over-indented
+./routes/auth.py:222:80: E501 line too long (103 > 79 characters)
+./routes/auth.py:223:22: E111 indentation is not a multiple of 4
+./routes/auth.py:224:27: E111 indentation is not a multiple of 4
+./routes/auth.py:224:27: E117 over-indented
+./routes/auth.py:225:27: E111 indentation is not a multiple of 4
+./routes/auth.py:226:31: E111 indentation is not a multiple of 4
+./routes/auth.py:227:35: E111 indentation is not a multiple of 4
+./routes/auth.py:228:35: E111 indentation is not a multiple of 4
+./routes/auth.py:229:35: E111 indentation is not a multiple of 4
+./routes/auth.py:230:31: E111 indentation is not a multiple of 4
+./routes/auth.py:231:35: E111 indentation is not a multiple of 4
+./routes/auth.py:232:1: W293 blank line contains whitespace
+./routes/auth.py:234:14: E114 indentation is not a multiple of 4 (comment)
+./routes/auth.py:234:14: E117 over-indented (comment)
+./routes/auth.py:235:14: E111 indentation is not a multiple of 4
+./routes/auth.py:235:14: E117 over-indented
+./routes/auth.py:236:19: E111 indentation is not a multiple of 4
+./routes/auth.py:236:19: E117 over-indented
+./routes/auth.py:236:80: E501 line too long (124 > 79 characters)
+./routes/auth.py:237:1: W293 blank line contains whitespace
+./routes/auth.py:238:14: E111 indentation is not a multiple of 4
+./routes/auth.py:239:14: E111 indentation is not a multiple of 4
+./routes/auth.py:240:18: E111 indentation is not a multiple of 4
+./routes/auth.py:241:18: E111 indentation is not a multiple of 4
+./routes/auth.py:241:80: E501 line too long (101 > 79 characters)
+./routes/auth.py:242:14: E722 do not use bare 'except'
+./routes/auth.py:242:14: E111 indentation is not a multiple of 4
+./routes/auth.py:242:20: E701 multiple statements on one line (colon)
+./routes/auth.py:243:1: W293 blank line contains whitespace
+./routes/auth.py:244:14: E111 indentation is not a multiple of 4
+./routes/auth.py:244:80: E501 line too long (170 > 79 characters)
+./routes/auth.py:245:14: E111 indentation is not a multiple of 4
+./routes/auth.py:248:14: F811 redefinition of unused 'time' from line 9
+./routes/auth.py:248:14: E111 indentation is not a multiple of 4
+./routes/auth.py:248:14: E117 over-indented
+./routes/auth.py:249:14: F811 redefinition of unused 'datetime' from line 11
+./routes/auth.py:249:14: E111 indentation is not a multiple of 4
+./routes/auth.py:250:14: F811 redefinition of unused 'cv2' from line 10
+./routes/auth.py:250:14: E111 indentation is not a multiple of 4
+./routes/auth.py:251:14: F401 'numpy as np' imported but unused
+./routes/auth.py:251:14: E111 indentation is not a multiple of 4
+./routes/auth.py:252:1: W293 blank line contains whitespace
+./routes/auth.py:253:14: E111 indentation is not a multiple of 4
+./routes/auth.py:254:14: E111 indentation is not a multiple of 4
+./routes/auth.py:255:14: E111 indentation is not a multiple of 4
+./routes/auth.py:256:14: E111 indentation is not a multiple of 4
+./routes/auth.py:257:18: E111 indentation is not a multiple of 4
+./routes/auth.py:258:1: W293 blank line contains whitespace
+./routes/auth.py:259:14: E111 indentation is not a multiple of 4
+./routes/auth.py:260:14: E111 indentation is not a multiple of 4
+./routes/auth.py:261:14: E111 indentation is not a multiple of 4
+./routes/auth.py:262:1: W293 blank line contains whitespace
+./routes/auth.py:263:14: E111 indentation is not a multiple of 4
+./routes/auth.py:264:14: E111 indentation is not a multiple of 4
+./routes/auth.py:265:9: E722 do not use bare 'except'
+./routes/auth.py:265:15: E701 multiple statements on one line (colon)
+./routes/auth.py:267:80: E501 line too long (84 > 79 characters)
+./routes/auth.py:268:1: W293 blank line contains whitespace
+./routes/auth.py:271:80: E501 line too long (86 > 79 characters)
+./routes/auth.py:273:1: E302 expected 2 blank lines, found 1
+./routes/auth.py:278:1: W293 blank line contains whitespace
+./routes/auth.py:290:1: W293 blank line contains whitespace
+./routes/auth.py:293:1: W293 blank line contains whitespace
+./routes/auth.py:294:1: W293 blank line contains whitespace
+./routes/auth.py:295:5: E303 too many blank lines (2)
+./routes/smart_login.py:1:1: F401 'flask.jsonify' imported but unused
+./routes/smart_login.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
+./routes/smart_login.py:8:1: F401 'models.LocationSettings' imported but unused
+./routes/smart_login.py:12:1: F401 'datetime' imported but unused
+./routes/smart_login.py:16:1: E402 module level import not at top of file
+./routes/smart_login.py:21:1: E302 expected 2 blank lines, found 1
+./routes/smart_login.py:23:1: W293 blank line contains whitespace
+./routes/smart_login.py:26:80: E501 line too long (89 > 79 characters)
+./routes/smart_login.py:31:1: W293 blank line contains whitespace
+./routes/smart_login.py:33:80: E501 line too long (89 > 79 characters)
+./routes/smart_login.py:35:80: E501 line too long (93 > 79 characters)
+./routes/smart_login.py:44:80: E501 line too long (94 > 79 characters)
+./routes/smart_login.py:46:1: W293 blank line contains whitespace
+./routes/smart_login.py:50:80: E501 line too long (84 > 79 characters)
+./routes/smart_login.py:57:1: W293 blank line contains whitespace
+./routes/smart_login.py:59:80: E501 line too long (82 > 79 characters)
+./routes/smart_login.py:60:1: W293 blank line contains whitespace
+./routes/smart_login.py:66:1: W293 blank line contains whitespace
+./routes/smart_login.py:76:1: W293 blank line contains whitespace
+./routes/smart_login.py:77:1: W293 blank line contains whitespace
+./routes/smart_login.py:78:5: F841 local variable 'd_left_eye_nose' is assigned to but never used
+./routes/smart_login.py:78:5: E303 too many blank lines (2)
+./routes/smart_login.py:79:5: F841 local variable 'd_right_eye_nose' is assigned to but never used
+./routes/smart_login.py:80:1: W293 blank line contains whitespace
+./routes/smart_login.py:81:1: W293 blank line contains whitespace
+./routes/smart_login.py:82:5: E303 too many blank lines (2)
+./routes/smart_login.py:84:1: W293 blank line contains whitespace
+./routes/smart_login.py:85:15: E701 multiple statements on one line (colon)
+./routes/smart_login.py:87:1: W293 blank line contains whitespace
+./routes/smart_login.py:88:1: W293 blank line contains whitespace
+./routes/smart_login.py:89:5: E303 too many blank lines (2)
+./routes/smart_login.py:92:1: W293 blank line contains whitespace
+./routes/smart_login.py:95:1: W293 blank line contains whitespace
+./routes/smart_login.py:96:25: E701 multiple statements on one line (colon)
+./routes/smart_login.py:98:1: W293 blank line contains whitespace
+./routes/smart_login.py:99:1: W293 blank line contains whitespace
+./routes/smart_login.py:100:5: E303 too many blank lines (2)
+./routes/smart_login.py:102:22: W291 trailing whitespace
+./routes/smart_login.py:104:23: W291 trailing whitespace
+./routes/smart_login.py:107:28: W291 trailing whitespace
+./routes/smart_login.py:109:1: W293 blank line contains whitespace
+./routes/smart_login.py:112:1: E302 expected 2 blank lines, found 1
+./routes/smart_login.py:118:1: E302 expected 2 blank lines, found 1
+./routes/smart_login.py:122:1: W293 blank line contains whitespace
+./routes/smart_login.py:125:1: W293 blank line contains whitespace
+./routes/smart_login.py:131:10: E111 indentation is not a multiple of 4
+./routes/smart_login.py:131:10: E117 over-indented
+./routes/smart_login.py:131:80: E501 line too long (94 > 79 characters)
+./routes/smart_login.py:136:1: W293 blank line contains whitespace
+./routes/smart_login.py:138:9: F811 redefinition of unused 'calculate_distance' from line 7
+./routes/smart_login.py:140:80: E501 line too long (90 > 79 characters)
+./routes/smart_login.py:143:80: E501 line too long (120 > 79 characters)
+./routes/smart_login.py:148:80: E501 line too long (124 > 79 characters)
+./routes/smart_login.py:149:17: F841 local variable 'e' is assigned to but never used
+./routes/smart_login.py:161:80: E501 line too long (80 > 79 characters)
+./routes/smart_login.py:164:80: E501 line too long (85 > 79 characters)
+./routes/smart_login.py:174:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:174:14: E117 over-indented
+./routes/smart_login.py:176:80: E501 line too long (90 > 79 characters)
+./routes/smart_login.py:180:1: W293 blank line contains whitespace
+./routes/smart_login.py:182:10: E111 indentation is not a multiple of 4
+./routes/smart_login.py:182:10: E117 over-indented
+./routes/smart_login.py:183:1: W293 blank line contains whitespace
+./routes/smart_login.py:185:1: W293 blank line contains whitespace
+./routes/smart_login.py:188:1: W293 blank line contains whitespace
+./routes/smart_login.py:192:1: W293 blank line contains whitespace
+./routes/smart_login.py:194:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:194:14: E117 over-indented
+./routes/smart_login.py:197:1: W293 blank line contains whitespace
+./routes/smart_login.py:198:80: E501 line too long (90 > 79 characters)
+./routes/smart_login.py:201:1: W293 blank line contains whitespace
+./routes/smart_login.py:202:80: E501 line too long (85 > 79 characters)
+./routes/smart_login.py:206:80: E501 line too long (130 > 79 characters)
+./routes/smart_login.py:207:1: W293 blank line contains whitespace
+./routes/smart_login.py:210:13: F841 local variable 'is_high_confidence' is assigned to but never used
+./routes/smart_login.py:213:1: W293 blank line contains whitespace
+./routes/smart_login.py:218:31: E701 multiple statements on one line (colon)
+./routes/smart_login.py:219:34: E701 multiple statements on one line (colon)
+./routes/smart_login.py:224:49: W291 trailing whitespace
+./routes/smart_login.py:225:1: W293 blank line contains whitespace
+./routes/smart_login.py:227:1: W293 blank line contains whitespace
+./routes/smart_login.py:228:47: E261 at least two spaces before inline comment
+./routes/smart_login.py:230:41: E261 at least two spaces before inline comment
+./routes/smart_login.py:231:1: W293 blank line contains whitespace
+./routes/smart_login.py:233:42: W291 trailing whitespace
+./routes/smart_login.py:234:1: W293 blank line contains whitespace
+./routes/smart_login.py:238:22: W291 trailing whitespace
+./routes/smart_login.py:243:1: W293 blank line contains whitespace
+./routes/smart_login.py:245:80: E501 line too long (158 > 79 characters)
+./routes/smart_login.py:248:1: W293 blank line contains whitespace
+./routes/smart_login.py:251:22: W291 trailing whitespace
+./routes/smart_login.py:256:1: W293 blank line contains whitespace
+./routes/smart_login.py:258:80: E501 line too long (154 > 79 characters)
+./routes/smart_login.py:261:1: W293 blank line contains whitespace
+./routes/smart_login.py:263:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:263:18: E117 over-indented
+./routes/smart_login.py:264:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:264:36: E701 multiple statements on one line (colon)
+./routes/smart_login.py:265:1: W293 blank line contains whitespace
+./routes/smart_login.py:267:39: W291 trailing whitespace
+./routes/smart_login.py:268:80: E501 line too long (106 > 79 characters)
+./routes/smart_login.py:271:1: W293 blank line contains whitespace
+./routes/smart_login.py:273:9: F811 redefinition of unused 'datetime' from line 12
+./routes/smart_login.py:274:1: W293 blank line contains whitespace
+./routes/smart_login.py:284:1: W293 blank line contains whitespace
+./routes/smart_login.py:286:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:286:18: E117 over-indented
+./routes/smart_login.py:287:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:288:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:288:37: W291 trailing whitespace
+./routes/smart_login.py:289:1: W293 blank line contains whitespace
+./routes/smart_login.py:292:1: W293 blank line contains whitespace
+./routes/smart_login.py:296:80: E501 line too long (80 > 79 characters)
+./routes/smart_login.py:301:1: W293 blank line contains whitespace
+./routes/smart_login.py:303:1: W293 blank line contains whitespace
+./routes/smart_login.py:305:80: E501 line too long (82 > 79 characters)
+./routes/smart_login.py:307:1: W293 blank line contains whitespace
+./routes/smart_login.py:310:1: W293 blank line contains whitespace
+./routes/smart_login.py:314:80: E501 line too long (90 > 79 characters)
+./routes/smart_login.py:321:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:321:14: E117 over-indented
+./routes/smart_login.py:322:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:323:1: W293 blank line contains whitespace
+./routes/smart_login.py:325:30: W291 trailing whitespace
+./routes/smart_login.py:326:35: W291 trailing whitespace
+./routes/smart_login.py:332:80: E501 line too long (88 > 79 characters)
+./routes/smart_login.py:335:1: W293 blank line contains whitespace
+./routes/smart_login.py:342:1: W293 blank line contains whitespace
+./routes/smart_login.py:345:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:345:14: E117 over-indented
+./routes/smart_login.py:346:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:346:80: E501 line too long (127 > 79 characters)
+./routes/smart_login.py:347:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:347:80: E501 line too long (80 > 79 characters)
+./routes/smart_login.py:349:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:349:14: E117 over-indented
+./routes/smart_login.py:353:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:353:14: E117 over-indented
+./routes/smart_login.py:354:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:355:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:356:1: W293 blank line contains whitespace
+./routes/smart_login.py:357:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:358:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:360:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:360:14: E117 over-indented
+./routes/smart_login.py:361:14: E111 indentation is not a multiple of 4
+./routes/smart_login.py:362:1: W293 blank line contains whitespace
+./routes/smart_login.py:369:1: W293 blank line contains whitespace
+./routes/smart_login.py:373:1: W293 blank line contains whitespace
+./routes/smart_login.py:377:1: W293 blank line contains whitespace
+./routes/smart_login.py:379:1: W293 blank line contains whitespace
+./routes/smart_login.py:387:1: W293 blank line contains whitespace
+./routes/smart_login.py:392:80: E501 line too long (104 > 79 characters)
+./routes/smart_login.py:394:80: E501 line too long (102 > 79 characters)
+./routes/smart_login.py:395:1: W293 blank line contains whitespace
+./routes/smart_login.py:398:80: E501 line too long (92 > 79 characters)
+./routes/smart_login.py:400:80: E501 line too long (158 > 79 characters)
+./routes/smart_login.py:408:35: E701 multiple statements on one line (colon)
+./routes/smart_login.py:409:1: W293 blank line contains whitespace
+./routes/smart_login.py:411:80: E501 line too long (109 > 79 characters)
+./routes/smart_login.py:412:40: E701 multiple statements on one line (colon)
+./routes/smart_login.py:412:80: E501 line too long (88 > 79 characters)
+./routes/smart_login.py:413:1: W293 blank line contains whitespace
+./routes/smart_login.py:414:80: E501 line too long (89 > 79 characters)
+./routes/smart_login.py:416:80: E501 line too long (102 > 79 characters)
+./routes/smart_login.py:417:1: W293 blank line contains whitespace
+./routes/smart_login.py:420:1: W293 blank line contains whitespace
+./routes/smart_login.py:421:80: E501 line too long (133 > 79 characters)
+./routes/smart_login.py:423:26: E111 indentation is not a multiple of 4
+./routes/smart_login.py:423:26: E117 over-indented
+./routes/smart_login.py:423:80: E501 line too long (97 > 79 characters)
+./routes/smart_login.py:424:1: W293 blank line contains whitespace
+./routes/smart_login.py:426:80: E501 line too long (80 > 79 characters)
+./routes/smart_login.py:428:26: E111 indentation is not a multiple of 4
+./routes/smart_login.py:428:26: E117 over-indented
+./routes/smart_login.py:428:80: E501 line too long (85 > 79 characters)
+./routes/smart_login.py:429:31: E111 indentation is not a multiple of 4
+./routes/smart_login.py:429:31: E117 over-indented
+./routes/smart_login.py:430:26: E111 indentation is not a multiple of 4
+./routes/smart_login.py:430:80: E501 line too long (94 > 79 characters)
+./routes/smart_login.py:431:31: E111 indentation is not a multiple of 4
+./routes/smart_login.py:431:31: E117 over-indented
+./routes/smart_login.py:432:1: W293 blank line contains whitespace
+./routes/smart_login.py:439:80: E501 line too long (142 > 79 characters)
+./routes/smart_login.py:440:1: W293 blank line contains whitespace
+./routes/smart_login.py:444:35: F541 f-string is missing placeholders
+./routes/smart_login.py:445:80: E501 line too long (190 > 79 characters)
+./routes/smart_login.py:446:41: E701 multiple statements on one line (colon)
+./routes/smart_login.py:446:80: E501 line too long (88 > 79 characters)
+./routes/smart_login.py:447:80: E501 line too long (128 > 79 characters)
+./routes/smart_login.py:449:1: W293 blank line contains whitespace
+./routes/smart_login.py:453:35: F541 f-string is missing placeholders
+./routes/smart_login.py:454:80: E501 line too long (193 > 79 characters)
+./routes/smart_login.py:455:41: E701 multiple statements on one line (colon)
+./routes/smart_login.py:455:80: E501 line too long (88 > 79 characters)
+./routes/smart_login.py:456:80: E501 line too long (128 > 79 characters)
+./routes/smart_login.py:459:80: E501 line too long (90 > 79 characters)
+./routes/smart_login.py:460:1: W293 blank line contains whitespace
+./routes/smart_login.py:462:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:462:18: E117 over-indented
+./routes/smart_login.py:463:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:464:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:465:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:466:1: W293 blank line contains whitespace
+./routes/smart_login.py:467:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:468:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:469:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:470:26: E111 indentation is not a multiple of 4
+./routes/smart_login.py:470:80: E501 line too long (132 > 79 characters)
+./routes/smart_login.py:471:1: W293 blank line contains whitespace
+./routes/smart_login.py:472:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:474:39: E701 multiple statements on one line (colon)
+./routes/smart_login.py:474:80: E501 line too long (81 > 79 characters)
+./routes/smart_login.py:475:1: W293 blank line contains whitespace
+./routes/smart_login.py:477:80: E501 line too long (107 > 79 characters)
+./routes/smart_login.py:478:44: E701 multiple statements on one line (colon)
+./routes/smart_login.py:478:80: E501 line too long (92 > 79 characters)
+./routes/smart_login.py:479:1: W293 blank line contains whitespace
+./routes/smart_login.py:482:1: W293 blank line contains whitespace
+./routes/smart_login.py:486:80: E501 line too long (131 > 79 characters)
+./routes/smart_login.py:487:80: E501 line too long (94 > 79 characters)
+./routes/smart_login.py:489:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:490:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:491:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:492:26: E111 indentation is not a multiple of 4
+./routes/smart_login.py:492:80: E501 line too long (132 > 79 characters)
+./routes/smart_login.py:493:1: W293 blank line contains whitespace
+./routes/smart_login.py:494:22: E111 indentation is not a multiple of 4
+./routes/smart_login.py:494:27: W291 trailing whitespace
+./routes/smart_login.py:497:80: E501 line too long (97 > 79 characters)
+./routes/smart_login.py:498:80: E501 line too long (159 > 79 characters)
+./routes/smart_login.py:500:1: W293 blank line contains whitespace
+./routes/smart_login.py:501:18: E111 indentation is not a multiple of 4
+./routes/smart_login.py:504:1: W293 blank line contains whitespace
+./routes/smart_login.py:506:80: E501 line too long (88 > 79 characters)
+./routes/smart_login.py:509:31: W291 trailing whitespace
+./routes/smart_login.py:510:24: W291 trailing whitespace
+./routes/smart_login.py:514:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:11:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:14:80: E501 line too long (106 > 79 characters)
+./routes/staff.py:18:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:26:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:31:1: W293 blank line contains whitespace
+./routes/staff.py:36:1: W293 blank line contains whitespace
+./routes/staff.py:38:80: E501 line too long (121 > 79 characters)
+./routes/staff.py:40:1: W293 blank line contains whitespace
+./routes/staff.py:44:1: W293 blank line contains whitespace
+./routes/staff.py:56:23: W291 trailing whitespace
+./routes/staff.py:57:25: W291 trailing whitespace
+./routes/staff.py:68:80: E501 line too long (98 > 79 characters)
+./routes/staff.py:70:1: W293 blank line contains whitespace
+./routes/staff.py:73:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:78:1: W293 blank line contains whitespace
+./routes/staff.py:81:80: E501 line too long (85 > 79 characters)
+./routes/staff.py:84:13: E722 do not use bare 'except'
+./routes/staff.py:88:80: E501 line too long (95 > 79 characters)
+./routes/staff.py:92:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:97:1: W293 blank line contains whitespace
+./routes/staff.py:99:1: W293 blank line contains whitespace
+./routes/staff.py:103:1: W293 blank line contains whitespace
+./routes/staff.py:106:80: E501 line too long (89 > 79 characters)
+./routes/staff.py:109:17: E722 do not use bare 'except'
+./routes/staff.py:115:80: E501 line too long (89 > 79 characters)
+./routes/staff.py:116:1: W293 blank line contains whitespace
+./routes/staff.py:118:80: E501 line too long (95 > 79 characters)
+./routes/staff.py:124:1: E305 expected 2 blank lines after class or function definition, found 1
+./routes/staff.py:124:1: E402 module level import not at top of file
+./routes/staff.py:126:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:131:1: W293 blank line contains whitespace
+./routes/staff.py:135:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:140:1: W293 blank line contains whitespace
+./routes/staff.py:145:80: E501 line too long (100 > 79 characters)
+./routes/staff.py:147:1: W293 blank line contains whitespace
+./routes/staff.py:150:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:155:1: W293 blank line contains whitespace
+./routes/staff.py:158:1: W293 blank line contains whitespace
+./routes/staff.py:161:1: W293 blank line contains whitespace
+./routes/staff.py:162:1: W293 blank line contains whitespace
+./routes/staff.py:163:9: E303 too many blank lines (2)
+./routes/staff.py:165:80: E501 line too long (121 > 79 characters)
+./routes/staff.py:170:1: W293 blank line contains whitespace
+./routes/staff.py:171:80: E501 line too long (103 > 79 characters)
+./routes/staff.py:173:1: W293 blank line contains whitespace
+./routes/staff.py:176:1: E302 expected 2 blank lines, found 1
+./routes/staff.py:181:1: W293 blank line contains whitespace
+./routes/staff.py:184:1: W293 blank line contains whitespace
+./routes/staff.py:186:1: W293 blank line contains whitespace
+./routes/staff.py:188:80: E501 line too long (145 > 79 characters)
+./routes/staff.py:189:80: E501 line too long (141 > 79 characters)
+./routes/staff.py:190:80: E501 line too long (191 > 79 characters)
+./routes/staff.py:192:1: W293 blank line contains whitespace
+./routes/staff.py:193:80: E501 line too long (87 > 79 characters)
+./routes/staff.py:194:80: E501 line too long (84 > 79 characters)
+./routes/staff.py:195:1: W293 blank line contains whitespace
+./routes/staff.py:196:80: E501 line too long (118 > 79 characters)
+./routes/student.py:1:1: F401 'flask.Response' imported but unused
+./routes/student.py:1:80: E501 line too long (98 > 79 characters)
+./routes/student.py:2:1: F401 'flask_login.logout_user' imported but unused
+./routes/student.py:4:1: F401 'models.LocationSettings' imported but unused
+./routes/student.py:4:80: E501 line too long (80 > 79 characters)
+./routes/student.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
+./routes/student.py:10:1: F401 'numpy as np' imported but unused
+./routes/student.py:12:1: F401 'json' imported but unused
+./routes/student.py:14:1: F401 'models.DepartmentRule' imported but unused
+./routes/student.py:18:1: E302 expected 2 blank lines, found 1
+./routes/student.py:28:1: W293 blank line contains whitespace
+./routes/student.py:30:1: W293 blank line contains whitespace
+./routes/student.py:38:21: E722 do not use bare 'except'
+./routes/student.py:38:27: E701 multiple statements on one line (colon)
+./routes/student.py:39:1: W293 blank line contains whitespace
+./routes/student.py:41:80: E501 line too long (89 > 79 characters)
+./routes/student.py:42:80: E501 line too long (167 > 79 characters)
+./routes/student.py:45:1: W293 blank line contains whitespace
+./routes/student.py:46:1: W293 blank line contains whitespace
+./routes/student.py:47:21: E303 too many blank lines (2)
+./routes/student.py:51:1: W293 blank line contains whitespace
+./routes/student.py:52:80: E501 line too long (86 > 79 characters)
+./routes/student.py:62:1: W293 blank line contains whitespace
+./routes/student.py:65:1: E302 expected 2 blank lines, found 1
+./routes/student.py:70:1: W293 blank line contains whitespace
+./routes/student.py:74:1: E302 expected 2 blank lines, found 1
+./routes/student.py:82:80: E501 line too long (88 > 79 characters)
+./routes/student.py:83:10: E111 indentation is not a multiple of 4
+./routes/student.py:83:10: E117 over-indented
+./routes/student.py:83:80: E501 line too long (88 > 79 characters)
+./routes/student.py:87:1: W293 blank line contains whitespace
+./routes/student.py:89:80: E501 line too long (83 > 79 characters)
+./routes/student.py:90:1: W293 blank line contains whitespace
+./routes/student.py:96:80: E501 line too long (107 > 79 characters)
+./routes/student.py:98:32: W291 trailing whitespace
+./routes/student.py:101:80: E501 line too long (168 > 79 characters)
+./routes/student.py:104:1: W293 blank line contains whitespace
+./routes/student.py:105:80: E501 line too long (82 > 79 characters)
+./routes/student.py:106:1: W293 blank line contains whitespace
+./routes/student.py:109:1: W293 blank line contains whitespace
+./routes/student.py:111:80: E501 line too long (84 > 79 characters)
+./routes/student.py:112:1: W293 blank line contains whitespace
+./routes/student.py:115:1: E302 expected 2 blank lines, found 1
+./routes/student.py:120:1: W293 blank line contains whitespace
+./routes/student.py:129:1: W293 blank line contains whitespace
+./routes/student.py:130:80: E501 line too long (97 > 79 characters)
+./routes/student.py:134:1: W293 blank line contains whitespace
+./routes/student.py:137:1: W293 blank line contains whitespace
+./routes/student.py:139:14: E111 indentation is not a multiple of 4
+./routes/student.py:139:14: E117 over-indented
+./routes/student.py:140:14: E111 indentation is not a multiple of 4
+./routes/student.py:141:1: W293 blank line contains whitespace
+./routes/student.py:142:9: F811 redefinition of unused 'DepartmentRule' from line 14
+./routes/student.py:143:9: F811 redefinition of unused 'calculate_distance' from line 7
+./routes/student.py:144:9: F811 redefinition of unused 'json' from line 12
+./routes/student.py:149:80: E501 line too long (98 > 79 characters)
+./routes/student.py:152:80: E501 line too long (120 > 79 characters)
+./routes/student.py:155:80: E501 line too long (86 > 79 characters)
+./routes/student.py:157:80: E501 line too long (128 > 79 characters)
+./routes/student.py:158:17: F841 local variable 'e' is assigned to but never used
+./routes/student.py:161:33: W291 trailing whitespace
+./routes/student.py:164:1: W293 blank line contains whitespace
+./routes/student.py:173:80: E501 line too long (84 > 79 characters)
+./routes/student.py:178:80: E501 line too long (102 > 79 characters)
+./routes/student.py:182:18: E111 indentation is not a multiple of 4
+./routes/student.py:182:18: E117 over-indented
+./routes/student.py:182:34: W291 trailing whitespace
+./routes/student.py:183:1: W293 blank line contains whitespace
+./routes/student.py:190:1: W293 blank line contains whitespace
+./routes/student.py:193:1: W293 blank line contains whitespace
+./routes/student.py:194:80: E501 line too long (125 > 79 characters)
+./routes/student.py:196:18: E111 indentation is not a multiple of 4
+./routes/student.py:196:18: E117 over-indented
+./routes/student.py:196:80: E501 line too long (89 > 79 characters)
+./routes/student.py:197:1: W293 blank line contains whitespace
+./routes/student.py:201:18: E111 indentation is not a multiple of 4
+./routes/student.py:201:18: E117 over-indented
+./routes/student.py:202:23: E111 indentation is not a multiple of 4
+./routes/student.py:202:23: E117 over-indented
+./routes/student.py:203:18: E111 indentation is not a multiple of 4
+./routes/student.py:203:80: E501 line too long (86 > 79 characters)
+./routes/student.py:204:23: E111 indentation is not a multiple of 4
+./routes/student.py:204:23: E117 over-indented
+./routes/student.py:205:1: W293 blank line contains whitespace
+./routes/student.py:213:80: E501 line too long (138 > 79 characters)
+./routes/student.py:214:13: E722 do not use bare 'except'
+./routes/student.py:214:19: E701 multiple statements on one line (colon)
+./routes/student.py:215:1: W293 blank line contains whitespace
+./routes/student.py:217:80: E501 line too long (81 > 79 characters)
+./routes/student.py:218:80: E501 line too long (174 > 79 characters)
+./routes/student.py:221:1: W293 blank line contains whitespace
+./routes/student.py:223:32: F541 f-string is missing placeholders
+./routes/student.py:224:80: E501 line too long (187 > 79 characters)
+./routes/student.py:225:33: E701 multiple statements on one line (colon)
+./routes/student.py:225:80: E501 line too long (90 > 79 characters)
+./routes/student.py:226:80: E501 line too long (120 > 79 characters)
+./routes/student.py:228:1: W293 blank line contains whitespace
+./routes/student.py:230:33: F541 f-string is missing placeholders
+./routes/student.py:231:80: E501 line too long (191 > 79 characters)
+./routes/student.py:232:33: E701 multiple statements on one line (colon)
+./routes/student.py:232:80: E501 line too long (92 > 79 characters)
+./routes/student.py:233:80: E501 line too long (120 > 79 characters)
+./routes/student.py:235:1: W293 blank line contains whitespace
+./routes/student.py:237:80: E501 line too long (118 > 79 characters)
+./routes/student.py:239:1: W293 blank line contains whitespace
+./routes/student.py:243:80: E501 line too long (92 > 79 characters)
+./routes/student.py:244:80: E501 line too long (244 > 79 characters)
+./routes/student.py:245:1: W293 blank line contains whitespace
+./routes/student.py:248:1: W293 blank line contains whitespace
+./routes/student.py:253:1: F811 redefinition of unused 'db' from line 4
+./routes/student.py:253:1: F811 redefinition of unused 'Student' from line 4
+./routes/student.py:253:1: F811 redefinition of unused 'AccessLog' from line 4
+./routes/student.py:253:1: F811 redefinition of unused 'Leave' from line 4
+./routes/student.py:253:1: F811 redefinition of unused 'Notification' from line 4
+./routes/student.py:253:1: F401 'models.AccessLog' imported but unused
+./routes/student.py:253:1: E305 expected 2 blank lines after class or function definition, found 1
+./routes/student.py:253:1: E402 module level import not at top of file
+./routes/student.py:263:1: W293 blank line contains whitespace
+./routes/student.py:264:80: E501 line too long (96 > 79 characters)
+./routes/student.py:269:1: W293 blank line contains whitespace
+./routes/student.py:272:1: E302 expected 2 blank lines, found 1
+./routes/student.py:275:80: E501 line too long (94 > 79 characters)
+./routes/student.py:278:1: E302 expected 2 blank lines, found 1
+./routes/student.py:285:1: W293 blank line contains whitespace
+./routes/student.py:292:1: W293 blank line contains whitespace
+./routes/student.py:296:1: W293 blank line contains whitespace
+./routes/student.py:299:1: E302 expected 2 blank lines, found 1
+./routes/student.py:302:80: E501 line too long (122 > 79 characters)
+./routes/student.py:303:80: E501 line too long (103 > 79 characters)
+./routes/video_feed.py:1:1: F401 'flask.render_template' imported but unused
+./routes/video_feed.py:8:1: E302 expected 2 blank lines, found 1
+./routes/video_feed.py:19:1: E302 expected 2 blank lines, found 1
+./routes/video_feed.py:21:80: E501 line too long (92 > 79 characters)
+./utils/access_control.py:1:1: F401 'flask_login.current_user' imported but unused
+./utils/access_control.py:3:1: E302 expected 2 blank lines, found 1
+./utils/access_control.py:12:1: W293 blank line contains whitespace
+./utils/access_control.py:15:1: E302 expected 2 blank lines, found 1
+./utils/access_control.py:20:5: E303 too many blank lines (2)
+./utils/access_control.py:22:1: W293 blank line contains whitespace
+./utils/access_control.py:26:1: W293 blank line contains whitespace
+./utils/access_control.py:27:80: E501 line too long (99 > 79 characters)
+./utils/access_control.py:28:1: W293 blank line contains whitespace
+./utils/access_control.py:32:80: E501 line too long (99 > 79 characters)
+./utils/access_control.py:34:1: W293 blank line contains whitespace
+./utils/access_control.py:37:1: W293 blank line contains whitespace
+./utils/access_control.py:38:80: E501 line too long (95 > 79 characters)
+./utils/auth.py:5:1: F401 'os' imported but unused
+./utils/auth.py:8:1: E302 expected 2 blank lines, found 1
+./utils/auth.py:11:1: W293 blank line contains whitespace
+./utils/auth.py:20:1: E302 expected 2 blank lines, found 1
+./utils/auth.py:28:1: W293 blank line contains whitespace
+./utils/auth.py:30:80: E501 line too long (84 > 79 characters)
+./utils/auth.py:31:1: W293 blank line contains whitespace
+./utils/auth.py:34:80: E501 line too long (96 > 79 characters)
+./utils/auth.py:38:80: E501 line too long (85 > 79 characters)
+./utils/auth.py:40:80: E501 line too long (81 > 79 characters)
+./utils/auth.py:41:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:3:1: F401 'requests' imported but unused
+./utils/cloud_sync.py:5:1: F401 'datetime.datetime' imported but unused
+./utils/cloud_sync.py:8:1: E302 expected 2 blank lines, found 1
+./utils/cloud_sync.py:9:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:17:1: E302 expected 2 blank lines, found 1
+./utils/cloud_sync.py:18:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:20:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:23:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:26:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:27:80: E501 line too long (90 > 79 characters)
+./utils/cloud_sync.py:28:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:32:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:35:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:38:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:40:80: E501 line too long (93 > 79 characters)
+./utils/cloud_sync.py:41:1: W293 blank line contains whitespace
+./utils/cloud_sync.py:54:1: E302 expected 2 blank lines, found 1
+./utils/cloud_sync.py:57:80: E501 line too long (83 > 79 characters)
+./utils/credentials_logger.py:4:1: E302 expected 2 blank lines, found 1
+./utils/credentials_logger.py:7:1: W293 blank line contains whitespace
+./utils/credentials_logger.py:14:80: E501 line too long (97 > 79 characters)
+./utils/credentials_logger.py:15:1: W293 blank line contains whitespace
+./utils/credentials_logger.py:19:1: W293 blank line contains whitespace
+./utils/credentials_logger.py:20:54: W291 trailing whitespace
+./utils/credentials_logger.py:23:1: W293 blank line contains whitespace
+./utils/credentials_logger.py:27:80: E501 line too long (132 > 79 characters)
+./utils/credentials_logger.py:29:1: W293 blank line contains whitespace
+./utils/credentials_logger.py:31:80: E501 line too long (108 > 79 characters)
+./utils/credentials_logger.py:33:1: E302 expected 2 blank lines, found 1
+./utils/credentials_logger.py:35:80: E501 line too long (97 > 79 characters)
+./utils/credentials_logger.py:39:80: E501 line too long (132 > 79 characters)
+./utils/crypto.py:1:1: F401 'os' imported but unused
+./utils/crypto.py:5:1: E302 expected 2 blank lines, found 1
+./utils/crypto.py:7:80: E501 line too long (88 > 79 characters)
+./utils/crypto.py:10:1: E302 expected 2 blank lines, found 1
+./utils/crypto.py:11:1: W293 blank line contains whitespace
+./utils/crypto.py:15:1: E302 expected 2 blank lines, found 1
+./utils/crypto.py:16:1: W293 blank line contains whitespace
+./utils/email_sender.py:3:1: F401 'config.RECEIVER_EMAIL' imported but unused
+./utils/email_sender.py:9:1: E302 expected 2 blank lines, found 1
+./utils/email_sender.py:9:80: E501 line too long (87 > 79 characters)
+./utils/email_sender.py:21:80: E501 line too long (99 > 79 characters)
+./utils/email_sender.py:24:80: E501 line too long (80 > 79 characters)
+./utils/email_sender.py:28:1: W293 blank line contains whitespace
+./utils/email_sender.py:29:80: E501 line too long (85 > 79 characters)
+./utils/email_sender.py:32:1: W293 blank line contains whitespace
+./utils/email_sender.py:36:1: E302 expected 2 blank lines, found 1
+./utils/email_sender.py:36:80: E501 line too long (87 > 79 characters)
+./utils/email_sender.py:37:80: E501 line too long (110 > 79 characters)
+./utils/email_sender.py:39:1: W293 blank line contains whitespace
+./utils/email_sender.py:40:1: E302 expected 2 blank lines, found 1
+./utils/email_sender.py:43:80: E501 line too long (94 > 79 characters)
+./utils/email_sender.py:44:1: W293 blank line contains whitespace
+./utils/email_sender.py:45:80: E501 line too long (81 > 79 characters)
+./utils/face_handler.py:3:1: F401 'cv2' imported but unused
+./utils/face_handler.py:9:1: E302 expected 2 blank lines, found 1
+./utils/face_handler.py:10:1: W293 blank line contains whitespace
+./utils/face_handler.py:19:80: E501 line too long (82 > 79 characters)
+./utils/face_handler.py:32:1: W293 blank line contains whitespace
+./utils/face_handler.py:46:80: E501 line too long (98 > 79 characters)
+./utils/face_handler.py:57:1: W293 blank line contains whitespace
+./utils/face_handler.py:62:1: W293 blank line contains whitespace
+./utils/face_handler.py:67:1: W293 blank line contains whitespace
+./utils/face_handler.py:73:80: E501 line too long (99 > 79 characters)
+./utils/face_handler.py:77:80: E501 line too long (95 > 79 characters)
+./utils/face_handler.py:79:80: E501 line too long (91 > 79 characters)
+./utils/face_handler.py:80:28: E701 multiple statements on one line (colon)
+./utils/face_handler.py:81:25: E722 do not use bare 'except'
+./utils/face_handler.py:81:31: E701 multiple statements on one line (colon)
+./utils/face_handler.py:89:1: E302 expected 2 blank lines, found 1
+./utils/face_handler.py:90:1: W293 blank line contains whitespace
+./utils/face_handler.py:94:1: W293 blank line contains whitespace
+./utils/face_handler.py:98:1: W293 blank line contains whitespace
+./utils/face_handler.py:100:1: W293 blank line contains whitespace
+./utils/face_handler.py:103:1: E302 expected 2 blank lines, found 1
+./utils/face_handler.py:110:80: E501 line too long (81 > 79 characters)
+./utils/face_handler.py:111:1: W293 blank line contains whitespace
+./utils/face_handler.py:113:80: E501 line too long (89 > 79 characters)
+./utils/face_handler.py:116:1: W293 blank line contains whitespace
+./utils/face_handler.py:121:1: W293 blank line contains whitespace
+./utils/face_handler.py:123:1: W293 blank line contains whitespace
+./utils/face_handler.py:126:12: E701 multiple statements on one line (colon)
+./utils/face_handler.py:127:9: E722 do not use bare 'except'
+./utils/face_handler.py:127:15: E701 multiple statements on one line (colon)
+./utils/geo.py:3:1: E302 expected 2 blank lines, found 1
+./utils/geo.py:4:1: W293 blank line contains whitespace
+./utils/geo.py:8:5: E303 too many blank lines (2)
+./utils/geo.py:8:23: W291 trailing whitespace
+./utils/geo.py:9:23: W291 trailing whitespace
+./utils/geo.py:10:80: E501 line too long (83 > 79 characters)
+./utils/geo.py:11:36: W291 trailing whitespace
+./utils/geo.py:12:16: W291 trailing whitespace
+./utils/geo.py:15:1: E302 expected 2 blank lines, found 1
+./utils/geo.py:16:1: W293 blank line contains whitespace
+./utils/geo.py:19:1: W293 blank line contains whitespace
+./utils/geo.py:22:1: W293 blank line contains whitespace
+./utils/geo.py:26:1: W293 blank line contains whitespace
+./utils/geo.py:27:1: W293 blank line contains whitespace
+./utils/geo.py:28:9: E303 too many blank lines (2)
+./utils/geo.py:32:80: E501 line too long (113 > 79 characters)
+./utils/geo.py:36:1: W293 blank line contains whitespace
+./utils/logger.py:9:1: E302 expected 2 blank lines, found 1
+./utils/logger.py:24:1: E302 expected 2 blank lines, found 1
+./utils/logger.py:24:80: E501 line too long (120 > 79 characters)
+./utils/logger.py:25:1: W293 blank line contains whitespace
+./utils/logger.py:44:1: E302 expected 2 blank lines, found 1
+./utils/logger.py:47:1: W293 blank line contains whitespace
+./utils/logger.py:51:80: E501 line too long (89 > 79 characters)
+./utils/logger.py:53:1: E302 expected 2 blank lines, found 1
+./utils/logger.py:54:1: W293 blank line contains whitespace
+./utils/logger.py:63:80: E501 line too long (86 > 79 characters)
+./utils/logger.py:67:1: W293 blank line contains whitespace
+./utils/logger.py:68:5: E303 too many blank lines (2)
+./utils/logger.py:77:34: W291 trailing whitespace
+./utils/logger.py:80:29: W291 trailing whitespace
+./utils/logger.py:82:80: E501 line too long (82 > 79 characters)
+./verify_routes.py:7:1: W293 blank line contains whitespace
+./verify_routes.py:17:5: E303 too many blank lines (2)
+./verify_routes.py:25:1: W293 blank line contains whitespace
+./verify_routes.py:26:5: E303 too many blank lines (2)
