@@ -5,6 +5,10 @@ echo "Starting Smart Attendance System with Auto-Restart..."
 
 while true; do
     echo "[$(date)] Launching App..."
+    export OMP_NUM_THREADS=1
+    export MKL_NUM_THREADS=1
+    export OPENBLAS_NUM_THREADS=1
+    export VECLIB_MAXIMUM_THREADS=1
     .venv/bin/python3 app.py
     
     EXIT_CODE=$?
