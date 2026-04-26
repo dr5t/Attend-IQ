@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify, url_for, session
 from flask_login import login_user
-from models import User, Student
+from models import User, Student, db
 from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
 from utils.access_control import is_access_allowed
 from utils.face_handler import load_directory_faces

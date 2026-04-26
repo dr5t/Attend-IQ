@@ -1,0 +1,64 @@
+app.py:1:1: F401 'flask.redirect' imported but unused
+app.py:1:1: F401 'flask.url_for' imported but unused
+app.py:3:1: F401 'models.LocationSettings' imported but unused
+app.py:4:1: F401 'config.SENDER_EMAIL' imported but unused
+app.py:73:9: F811 redefinition of unused 'User' from line 3
+routes/admin.py:6:1: F401 'shutil' imported but unused
+routes/admin.py:9:1: F401 'models.AccessLog' imported but unused
+routes/admin.py:9:1: F401 'models.LocationSettings' imported but unused
+routes/admin.py:10:1: F401 'utils.logger.log_to_db' imported but unused
+routes/admin.py:13:1: F401 'config.TOLERANCE' imported but unused
+routes/admin.py:207:17: F811 redefinition of unused 'log_to_db' from line 10
+routes/admin.py:420:5: F811 redefinition of unused 'AccessLog' from line 9
+routes/admin.py:692:5: F401 'models.Student' imported but unused
+routes/admin.py:692:5: F811 redefinition of unused 'AccessLog' from line 9
+routes/admin.py:746:5: F811 redefinition of unused 'AccessLog' from line 9
+routes/admin.py:788:5: F811 redefinition of unused 'AccessLog' from line 9
+routes/analytics.py:178:5: F841 local variable 'dept_history' is assigned to but never used
+routes/auth.py:213:9: F401 'config.HIGH_CONFIDENCE_THRESHOLD' imported but unused
+routes/auth.py:216:44: F821 undefined name 'os'
+routes/auth.py:249:14: F401 'numpy as np' imported but unused
+routes/auth.py:254:21: F821 undefined name 'os'
+routes/auth.py:255:18: F821 undefined name 'os'
+routes/auth.py:257:26: F821 undefined name 'os'
+routes/smart_login.py:1:1: F401 'flask.jsonify' imported but unused
+routes/smart_login.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
+routes/smart_login.py:8:1: F401 'models.LocationSettings' imported but unused
+routes/smart_login.py:12:1: F401 'datetime' imported but unused
+routes/smart_login.py:78:5: F841 local variable 'd_left_eye_nose' is assigned to but never used
+routes/smart_login.py:79:5: F841 local variable 'd_right_eye_nose' is assigned to but never used
+routes/smart_login.py:138:9: F811 redefinition of unused 'calculate_distance' from line 7
+routes/smart_login.py:149:17: F841 local variable 'e' is assigned to but never used
+routes/smart_login.py:210:13: F841 local variable 'is_high_confidence' is assigned to but never used
+routes/smart_login.py:242:25: F821 undefined name 'db'
+routes/smart_login.py:246:17: F821 undefined name 'db'
+routes/smart_login.py:247:17: F821 undefined name 'db'
+routes/smart_login.py:255:25: F821 undefined name 'db'
+routes/smart_login.py:259:17: F821 undefined name 'db'
+routes/smart_login.py:260:17: F821 undefined name 'db'
+routes/smart_login.py:273:9: F811 redefinition of unused 'datetime' from line 12
+routes/student.py:1:1: F401 'flask.Response' imported but unused
+routes/student.py:2:1: F401 'flask_login.logout_user' imported but unused
+routes/student.py:4:1: F401 'models.LocationSettings' imported but unused
+routes/student.py:7:1: F401 'utils.geo.calculate_distance' imported but unused
+routes/student.py:10:1: F401 'numpy as np' imported but unused
+routes/student.py:12:1: F401 'json' imported but unused
+routes/student.py:14:1: F401 'models.DepartmentRule' imported but unused
+routes/student.py:142:9: F811 redefinition of unused 'DepartmentRule' from line 14
+routes/student.py:143:9: F811 redefinition of unused 'calculate_distance' from line 7
+routes/student.py:144:9: F811 redefinition of unused 'json' from line 12
+routes/student.py:158:17: F841 local variable 'e' is assigned to but never used
+routes/student.py:253:1: F811 redefinition of unused 'db' from line 4
+routes/student.py:253:1: F811 redefinition of unused 'Student' from line 4
+routes/student.py:253:1: F811 redefinition of unused 'AccessLog' from line 4
+routes/student.py:253:1: F811 redefinition of unused 'Leave' from line 4
+routes/student.py:253:1: F811 redefinition of unused 'Notification' from line 4
+routes/student.py:253:1: F401 'models.AccessLog' imported but unused
+routes/video_feed.py:1:1: F401 'flask.render_template' imported but unused
+utils/access_control.py:1:1: F401 'flask_login.current_user' imported but unused
+utils/auth.py:5:1: F401 'os' imported but unused
+utils/cloud_sync.py:3:1: F401 'requests' imported but unused
+utils/cloud_sync.py:5:1: F401 'datetime.datetime' imported but unused
+utils/crypto.py:1:1: F401 'os' imported but unused
+utils/email_sender.py:3:1: F401 'config.RECEIVER_EMAIL' imported but unused
+utils/face_handler.py:3:1: F401 'cv2' imported but unused
