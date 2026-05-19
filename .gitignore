@@ -1,5 +1,7 @@
 # ===== SECRETS & CREDENTIALS =====
 .env
+Uid and passwords.csh
+*.csh
 
 # ===== VIRTUAL ENVIRONMENT =====
 .venv/
