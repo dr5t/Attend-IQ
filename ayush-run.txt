@@ -1,0 +1,1 @@
+ cd C:\Users\ayush\SMAS\Smart-Attendance-System; & ".\.venv\Scripts\python.exe" app.py
