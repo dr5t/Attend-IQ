@@ -74,7 +74,7 @@
             authStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
             authVideo.srcObject = authStream;
             authStatus.textContent = 'Camera ready. Keep your face centered and blink once.';
-            authTimer = window.setInterval(verifyLiveFrame, 900);
+            authTimer = window.setInterval(verifyLiveFrame, 300);
         } catch (error) {
             authStatus.textContent = 'Camera permission was denied or no camera is available.';
             startAuthCamera.disabled = false;

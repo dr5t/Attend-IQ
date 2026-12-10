@@ -106,7 +106,9 @@ def delete_student(student_id):
     if not _csrf_valid():
         abort(400, description='Invalid CSRF token')
     
-    student = Student.query.get_or_404(student_id)
+    student = db.session.get(Student, student_id)
+    if not student:
+        abort(404)
     if not _can_access_student(student):
         return "Access Denied", 403
     if student:
@@ -127,7 +129,9 @@ def edit_student(student_id):
     if not current_user.has_permission('view_students'):
         return "Access Denied", 403
         
-    student = Student.query.get_or_404(student_id)
+    student = db.session.get(Student, student_id)
+    if not student:
+        abort(404)
     if not _can_access_student(student):
         return "Access Denied", 403
     

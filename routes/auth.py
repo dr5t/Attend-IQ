@@ -333,7 +333,7 @@ def get_profile_photo(user_type, user_id):
     path = None
     if user_type == 'student':
         from models import Student
-        user = Student.query.get(user_id)
+        user = db.session.get(Student, user_id)
         if user and hasattr(current_user, 'erp_id') and current_user.id != user.id:
             return "Access Denied", 403
         if user and hasattr(current_user, 'role') and current_user.role in ('Faculty', 'Department Staff', 'Department Admin'):
@@ -345,7 +345,7 @@ def get_profile_photo(user_type, user_id):
             path = user.face_encoding_path
     elif user_type == 'user':
         from models import User
-        user = User.query.get(user_id)
+        user = db.session.get(User, user_id)
         if user and current_user.get_id() != f"u_{user.id}":
             if not hasattr(current_user, 'has_permission') or not current_user.has_permission('view_users'):
                 return "Access Denied", 403

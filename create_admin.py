@@ -24,6 +24,8 @@ with app.app_context():
         raise ValueError('Admin username and a password of at least 12 characters are required.')
 
     admin = User.query.filter_by(username=username).first()
+    if admin and admin.role not in ('Super Admin', 'IT Admin', 'Department Admin', 'Admin', 'admin'):
+        raise ValueError('The selected existing account is not an administrator account.')
     profile_fields = {
         'full_name': ('ADMIN_FULL_NAME', 'Admin full name: ', admin.full_name if admin else ''),
         'email': ('ADMIN_EMAIL', 'Official email: ', admin.email if admin else ''),

@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 from models import db, Permission, Role, Student, User
+from routes.video_feed import generate_frames
 from utils.face_handler import decrypt_face_embedding
 
 
@@ -49,6 +50,35 @@ class StaffAuthenticationTests(unittest.TestCase):
         for template in templates:
             with self.subTest(template=template):
                 self.app.jinja_env.get_template(template)
+
+    def test_video_feed_releases_camera_after_stream_and_open_failure(self):
+        class FakeCamera:
+            def __init__(self, opened):
+                self.opened = opened
+                self.read_count = 0
+                self.released = False
+
+            def isOpened(self):
+                return self.opened
+
+            def read(self):
+                self.read_count += 1
+                if self.read_count == 1:
+                    return True, np.zeros((8, 8, 3), dtype=np.uint8)
+                return False, None
+
+            def release(self):
+                self.released = True
+
+        camera = FakeCamera(opened=True)
+        with patch('routes.video_feed.cv2.VideoCapture', return_value=camera):
+            self.assertEqual(len(list(generate_frames())), 1)
+        self.assertTrue(camera.released)
+
+        unavailable_camera = FakeCamera(opened=False)
+        with patch('routes.video_feed.cv2.VideoCapture', return_value=unavailable_camera):
+            self.assertEqual(list(generate_frames()), [])
+        self.assertTrue(unavailable_camera.released)
 
     def _register_payload(self, username, method, csrf_token):
         return {

@@ -7,6 +7,7 @@ video_bp = Blueprint('video_feed', __name__)
 def generate_frames():
     camera = cv2.VideoCapture(0)
     if not camera.isOpened():
+        camera.release()
         return
     try:
         while True:

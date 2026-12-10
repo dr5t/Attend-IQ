@@ -175,6 +175,8 @@ python create_admin.py
 
 The bootstrap command prompts for the administrator's name, official email, employee ID, department, explicit biometric consent, and a JPG/JPEG/PNG face photo. Use `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and optionally `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, `ADMIN_EMPLOYEE_ID`, `ADMIN_DEPARTMENT`, and `ADMIN_FACE_IMAGE` to provide these values from the environment. Existing databases must run `migrate_registration.py` before `create_admin.py`.
 
+For an existing administrator account with no registered face, run `create_admin.py` with that account's username (or `ADMIN_USERNAME`) and password. It verifies the account is already an administrator, then asks for consent and a detectable face photo; it does not offer a password-only browser enrollment path.
+
 ## 🧑‍💼 Staff Registration and Face Verification
 
 The staff registration page is available at `/register`. Faculty and Department Staff can enroll using a JPG, JPEG, or PNG upload or a webcam capture. Both options use the same server-side face encoder; only the encrypted embedding is stored. New accounts remain pending until an administrator approves them in **Admin → Users**. Admin roles cannot be self-selected: a Super Admin creates administrator accounts from that page.
