@@ -10,9 +10,9 @@ import re
 from datetime import datetime
 from sqlalchemy import or_
 from werkzeug.utils import secure_filename
-from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule, GeofenceZone
+from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule, GeofenceZone, StaffRegistrationRequest, AuditLog
 from utils.logger import log_to_db, log_audit
-from utils.face_handler import save_face_encoding, extract_face_embedding, encrypt_face_embedding
+from utils.face_handler import save_face_encoding, extract_face_embedding, encrypt_face_embedding, load_user_face_embedding
 from utils.credentials_logger import log_new_credentials
 from config import TOLERANCE
 
@@ -45,13 +45,52 @@ def _can_access_student(student):
         and student.department == current_user.department
     )
 
+
+def _can_review_staff_requests():
+    role = getattr(current_user, 'role', None)
+    return role == 'Super Admin' or (
+        role is not None and current_user.has_permission('manage_staff_requests')
+    )
+
+
+def _can_review_request(registration_request):
+    if not _can_review_staff_requests():
+        return False
+    if getattr(current_user, 'role', None) in ('Super Admin', 'IT Admin'):
+        return True
+    return bool(current_user.department and current_user.department == registration_request.user.department)
+
+
+def _registration_audit(action, registration_request, details=''):
+    db.session.add(AuditLog(
+        user_name=current_user.username,
+        role=current_user.role,
+        action=action,
+        details=f"Request {registration_request.request_code}; applicant {registration_request.user.username}. {details}".strip(),
+    ))
+
+
+def _registration_request_or_404(request_id):
+    registration_request = db.session.get(StaffRegistrationRequest, request_id)
+    if registration_request is None:
+        abort(404)
+    return registration_request
+
 @admin_bp.route('/dashboard')
 @login_required
 def dashboard():
     if current_user.role not in ['Super Admin', 'IT Admin', 'Department Admin']:
 
         return "Access Denied", 403
-    return render_template('admin/dashboard.html')
+    pending_request_count = 0
+    if _can_review_staff_requests():
+        request_query = StaffRegistrationRequest.query.filter_by(status='pending').join(
+            User, StaffRegistrationRequest.user_id == User.id
+        )
+        if current_user.role not in ('Super Admin', 'IT Admin'):
+            request_query = request_query.filter(User.department == current_user.department)
+        pending_request_count = request_query.count()
+    return render_template('admin/dashboard.html', pending_request_count=pending_request_count)
 @admin_bp.route('/users')
 @login_required
 def manage_users():
@@ -62,22 +101,145 @@ def manage_users():
     return render_template('admin/users.html', users=users)
 
 
-@admin_bp.route('/users/approve/<int:user_id>', methods=['POST'])
+@admin_bp.route('/staff-requests')
 @login_required
-def approve_user(user_id):
-    if not current_user.has_permission('view_users') or current_user.role not in ('Super Admin', 'IT Admin'):
-        return "Access Denied", 403
+def staff_registration_requests():
+    if not _can_review_staff_requests():
+        return 'Access Denied', 403
+    status_filter = request.args.get('status', 'pending')
+    if status_filter not in ('pending', 'approved', 'rejected', 'needs_correction', 'all'):
+        status_filter = 'pending'
+    search = request.args.get('q', '').strip()[:100]
+    query = StaffRegistrationRequest.query.join(User, StaffRegistrationRequest.user_id == User.id)
+    if current_user.role not in ('Super Admin', 'IT Admin'):
+        query = query.filter(User.department == current_user.department) if current_user.department else query.filter(User.id == -1)
+    if status_filter != 'all':
+        query = query.filter(StaffRegistrationRequest.status == status_filter)
+    if search:
+        like = f'%{search}%'
+        query = query.filter(or_(
+            User.full_name.ilike(like), User.username.ilike(like), User.email.ilike(like),
+            User.employee_id.ilike(like), User.department.ilike(like)
+        ))
+    requests_list = query.order_by(StaffRegistrationRequest.submitted_at.desc()).all()
+    counts_query = StaffRegistrationRequest.query.join(User, StaffRegistrationRequest.user_id == User.id)
+    if current_user.role not in ('Super Admin', 'IT Admin'):
+        counts_query = counts_query.filter(User.department == current_user.department) if current_user.department else counts_query.filter(User.id == -1)
+    counts = {
+        status: counts_query.filter(StaffRegistrationRequest.status == status).count()
+        for status in ('pending', 'approved', 'rejected', 'needs_correction')
+    }
+    return render_template(
+        'admin/staff_requests.html', requests=requests_list, counts=counts,
+        status_filter=status_filter, search=search
+    )
+
+
+@admin_bp.route('/staff-requests/<int:request_id>')
+@login_required
+def staff_registration_request_detail(request_id):
+    registration_request = _registration_request_or_404(request_id)
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    return render_template('admin/staff_request_detail.html', registration_request=registration_request)
+
+
+@admin_bp.route('/staff-requests/<int:request_id>/approve', methods=['POST'])
+@login_required
+def approve_staff_registration_request(request_id):
     if not _csrf_valid():
         abort(400, description='Invalid CSRF token')
-    user = User.query.get_or_404(user_id)
-    if user.account_status != 'pending':
-        flash('This account is not awaiting approval.')
-    else:
-        user.account_status = 'active'
+    registration_request = _registration_request_or_404(request_id)
+    applicant = registration_request.user
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    if applicant.id == current_user.id:
+        return 'Cannot approve your own registration request', 403
+    if registration_request.status != 'pending' or applicant.account_status != 'pending':
+        return 'Request is not pending', 409
+    if applicant.role not in ('Faculty', 'Department Staff') or not applicant.full_name or not applicant.email or not applicant.employee_id or not applicant.department:
+        return 'Registration details are incomplete or invalid', 400
+    try:
+        if load_user_face_embedding(applicant) is None:
+            return 'A valid registered face is required before approval', 400
+    except Exception:
+        return 'Registered face could not be verified', 400
+
+    try:
+        applicant.account_status = 'active'
+        registration_request.status = 'approved'
+        registration_request.reviewed_by_admin_id = current_user.id
+        registration_request.reviewed_at = datetime.utcnow()
+        _registration_audit('Staff registration approved', registration_request)
         db.session.commit()
-        log_audit(current_user.username, current_user.role, f"Approved staff account: {user.username}")
-        flash('Staff account approved.')
-    return redirect(url_for('admin.manage_users'))
+    except Exception:
+        db.session.rollback()
+        return 'Approval could not be saved', 500
+    flash('Staff registration approved.')
+    return redirect(url_for('admin.staff_registration_requests', status='approved'))
+
+
+@admin_bp.route('/staff-requests/<int:request_id>/reject', methods=['POST'])
+@login_required
+def reject_staff_registration_request(request_id):
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
+    registration_request = _registration_request_or_404(request_id)
+    applicant = registration_request.user
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    if applicant.id == current_user.id:
+        return 'Cannot reject your own registration request', 403
+    reason = request.form.get('reason', '').strip()
+    if registration_request.status != 'pending' or applicant.account_status != 'pending':
+        return 'Request is not pending', 409
+    if not reason or len(reason) > 2000:
+        return 'A rejection reason between 1 and 2000 characters is required', 400
+    try:
+        applicant.account_status = 'rejected'
+        registration_request.status = 'rejected'
+        registration_request.rejection_reason = reason
+        registration_request.reviewed_by_admin_id = current_user.id
+        registration_request.reviewed_at = datetime.utcnow()
+        _registration_audit('Staff registration rejected', registration_request, reason)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return 'Rejection could not be saved', 500
+    flash('Staff registration rejected.')
+    return redirect(url_for('admin.staff_registration_requests', status='rejected'))
+
+
+@admin_bp.route('/staff-requests/<int:request_id>/correction', methods=['POST'])
+@login_required
+def request_staff_registration_correction(request_id):
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
+    registration_request = _registration_request_or_404(request_id)
+    applicant = registration_request.user
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    if applicant.id == current_user.id:
+        return 'Cannot request correction on your own account', 403
+    message = request.form.get('message', '').strip()
+    if registration_request.status != 'pending' or applicant.account_status != 'pending':
+        return 'Request is not pending', 409
+    if not message or len(message) > 2000:
+        return 'A correction message between 1 and 2000 characters is required', 400
+    try:
+        applicant.account_status = 'needs_correction'
+        registration_request.status = 'needs_correction'
+        registration_request.correction_message = message
+        registration_request.reviewed_by_admin_id = current_user.id
+        registration_request.reviewed_at = datetime.utcnow()
+        _registration_audit('Staff registration correction requested', registration_request, message)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return 'Correction request could not be saved', 500
+    flash('Correction requested. The applicant will see this message after entering their password.')
+    return redirect(url_for('admin.staff_registration_requests', status='needs_correction'))
+
 
 @admin_bp.route('/users/add', methods=['POST'])
 @login_required
@@ -156,26 +318,23 @@ def add_user():
 @login_required
 def delete_user(user_id):
     if not current_user.has_permission('view_users'):
-
-        return "Access Denied", 403
-    
+        return 'Access Denied', 403
     if not _csrf_valid():
         abort(400, description='Invalid CSRF token')
-    user = User.query.get(user_id)
-    if user:
-        if user.id == current_user.id:
-            return "Cannot delete the currently signed-in account", 400
-        if user.role in ('Super Admin', 'IT Admin', 'Department Admin') and current_user.role != 'Super Admin':
-            return "Only a Super Admin can delete administrator accounts", 403
-        if user.face_encoding_path and os.path.exists(user.face_encoding_path):
-            try:
-                os.remove(user.face_encoding_path)
-            except Exception as e:
-                print(f"Failed to delete face file locally: {e}")
-        db.session.delete(user)
-        db.session.commit()
-        log_audit(current_user.username, current_user.role, f"Deleted User: {user.username}")
-        flash('User deleted entirely, including local biometric file.')
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        return 'Cannot delete the currently signed-in account', 400
+    if user.role in ('Super Admin', 'IT Admin', 'Department Admin') and current_user.role != 'Super Admin':
+        return 'Only a Super Admin can delete administrator accounts', 403
+    if user.face_encoding_path and os.path.exists(user.face_encoding_path):
+        try:
+            os.remove(user.face_encoding_path)
+        except Exception as error:
+            print(f'Failed to delete face file locally: {error}')
+    db.session.delete(user)
+    db.session.commit()
+    log_audit(current_user.username, current_user.role, f'Deleted User: {user.username}')
+    flash('User deleted entirely, including local biometric data.')
     return redirect(url_for('admin.manage_users'))
 
 @admin_bp.route('/users/edit/<int:user_id>', methods=['GET', 'POST'])

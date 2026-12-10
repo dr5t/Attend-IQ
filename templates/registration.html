@@ -49,7 +49,7 @@
         </div>
 
         <div id="faceStatus" class="face-status" role="status">Choose an image to validate that exactly one face is visible.</div>
-        <label class="consent-row"><input type="checkbox" name="biometric_consent" required> I consent to AttendIQ processing and storing an encrypted face embedding for account verification. I can request biometric deletion from an administrator.</label>
+        <label class="consent-row"><input id="biometricConsent" type="checkbox" name="biometric_consent" required> I consent to AttendIQ processing and storing an encrypted face embedding for account verification. I can request biometric deletion from an administrator.</label>
         <button class="btn btn-info w-100 mt-3" id="submitRegistration" type="submit" disabled>Submit Registration</button>
     </form>
 </section>
@@ -94,6 +94,7 @@
     const cameraFrame = document.getElementById('cameraFrame');
     const faceBox = document.getElementById('faceBox');
     const csrfToken = {{ csrf_token|tojson }};
+    const biometricConsent = document.getElementById('biometricConsent');
     let cameraStream;
     let detectionTimer;
     let checking = false;
@@ -138,10 +139,17 @@
     document.querySelectorAll('input[name="method_choice"]').forEach(input => input.addEventListener('change', () => setMethod(input.value)));
 
     async function checkFace(blob) {
+        if (!biometricConsent.checked) {
+            validFace = false;
+            submitButton.disabled = true;
+            setStatus('Consent is required before face image processing.', 'error');
+            return;
+        }
         if (checking) return;
         checking = true;
         const data = new FormData();
         data.append('photo', blob, 'face.jpg');
+        data.append('biometric_consent', 'on');
         try {
             const response = await fetch('{{ url_for("auth.registration_face_check") }}', {
                 method: 'POST', body: data, headers: { 'X-CSRF-Token': csrfToken }
@@ -178,12 +186,34 @@
         const imagePreview = document.getElementById('imagePreview');
         imagePreview.src = previewUrl;
         imagePreview.hidden = false;
-        setStatus('Checking image for exactly one face...', '');
-        checkFace(file);
+        if (biometricConsent.checked) {
+            setStatus('Checking image for exactly one face...', '');
+            checkFace(file);
+        } else {
+            setStatus('Image selected. Give consent before face processing.', '');
+        }
+    });
+
+    biometricConsent.addEventListener('change', () => {
+        if (!biometricConsent.checked) {
+            stopCamera();
+            validFace = false;
+            submitButton.disabled = true;
+            setStatus('Consent is required before face image processing.', 'error');
+        } else if (photoInput.files.length) {
+            setStatus('Checking image for exactly one face...', '');
+            checkFace(photoInput.files[0]);
+        } else {
+            setStatus('Consent recorded. Choose a photo or start live capture.', '');
+        }
     });
 
     document.getElementById('startCamera').addEventListener('click', async () => {
         if (cameraStream) return;
+        if (!biometricConsent.checked) {
+            setStatus('Give consent before starting the camera or processing face frames.', 'error');
+            return;
+        }
         document.querySelector('input[name="method_choice"][value="live_camera"]').checked = true;
         setMethod('live_camera');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {

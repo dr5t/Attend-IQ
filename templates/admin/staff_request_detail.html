@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set item = registration_request %}
+<section class="request-detail-page">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <a class="text-info small" href="{{ url_for('admin.staff_registration_requests', status=item.status) }}"><i class="bi bi-arrow-left"></i> Back to requests</a>
+            <h1 class="h3 mt-2 mb-1">{{ item.user.full_name or item.user.username }}</h1>
+            <p class="text-white-50 mb-0">Request {{ item.request_code }}</p>
+        </div>
+        <span class="badge text-bg-{{ 'warning' if item.status == 'pending' else 'success' if item.status == 'approved' else 'danger' if item.status == 'rejected' else 'info' }}">{{ item.status.replace('_', ' ')|title }}</span>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-12 col-lg-7">
+            <div class="glass-card p-4">
+                <h2 class="h5 mb-3">Registration details</h2>
+                <dl class="request-details-grid">
+                    <dt>Full name</dt><dd>{{ item.user.full_name or '-' }}</dd>
+                    <dt>Official email</dt><dd>{{ item.user.email or '-' }}</dd>
+                    <dt>Employee ID</dt><dd>{{ item.user.employee_id or '-' }}</dd>
+                    <dt>Department</dt><dd>{{ item.user.department or '-' }}</dd>
+                    <dt>Designation</dt><dd>{{ item.user.designation or item.user.role }}</dd>
+                    <dt>Username</dt><dd>{{ item.user.username }}</dd>
+                    <dt>Submitted</dt><dd>{{ item.submitted_at.strftime('%Y-%m-%d %H:%M:%S') if item.submitted_at else '-' }}</dd>
+                    <dt>Registration method</dt><dd>{{ item.user.registration_method or '-' }}</dd>
+                    <dt>Biometric consent</dt><dd>{{ 'Recorded' if item.user.biometric_consent else 'Not recorded' }}</dd>
+                    <dt>Face enrollment</dt><dd>{{ 'Encrypted embedding stored' if item.user.face_embedding or item.user.face_encoding_path else 'Missing' }}</dd>
+                </dl>
+                <p class="small text-white-50 mb-0">Original face photos are not retained or served to the portal. The stored embedding is encrypted and never returned to the browser.</p>
+            </div>
+        </div>
+        <div class="col-12 col-lg-5">
+            <div class="glass-card p-4">
+                <h2 class="h5 mb-3">Review history</h2>
+                <p class="mb-1"><span class="text-white-50">Reviewed by:</span> {{ item.reviewer.full_name or item.reviewer.username if item.reviewer else 'Not reviewed' }}</p>
+                <p class="mb-3"><span class="text-white-50">Review date:</span> {{ item.reviewed_at.strftime('%Y-%m-%d %H:%M:%S') if item.reviewed_at else '-' }}</p>
+                {% if item.rejection_reason %}<div class="alert alert-danger"><strong>Rejection reason</strong><br>{{ item.rejection_reason }}</div>{% endif %}
+                {% if item.correction_message %}<div class="alert alert-warning"><strong>Correction requested</strong><br>{{ item.correction_message }}</div>{% endif %}
+                {% if item.status == 'pending' %}
+                <div class="d-grid gap-2">
+                    <form method="POST" action="{{ url_for('admin.approve_staff_registration_request', request_id=item.id) }}" onsubmit="return confirm('Approve this staff registration?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button class="btn btn-success w-100" type="submit"><i class="bi bi-check-lg"></i> Approve</button>
+                    </form>
+                    <details>
+                        <summary class="btn btn-outline-warning w-100">Request correction</summary>
+                        <form class="mt-2" method="POST" action="{{ url_for('admin.request_staff_registration_correction', request_id=item.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <textarea class="form-control mb-2" name="message" maxlength="2000" placeholder="What should the applicant correct?" required></textarea>
+                            <button class="btn btn-warning w-100" type="submit">Send correction request</button>
+                        </form>
+                    </details>
+                    <details>
+                        <summary class="btn btn-outline-danger w-100">Reject request</summary>
+                        <form class="mt-2" method="POST" action="{{ url_for('admin.reject_staff_registration_request', request_id=item.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <textarea class="form-control mb-2" name="reason" maxlength="2000" placeholder="Reason for rejection" required></textarea>
+                            <button class="btn btn-danger w-100" type="submit">Confirm rejection</button>
+                        </form>
+                    </details>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</section>
+<style>
+    .request-detail-page { color: #eef4f5; }
+    .request-details-grid { display: grid; grid-template-columns: minmax(130px, .7fr) 1.3fr; gap: .65rem 1rem; }
+    .request-details-grid dt { color: #9eb4bb; font-weight: 500; }
+    .request-details-grid dd { margin: 0; overflow-wrap: anywhere; }
+    .request-detail-page textarea { color: #fff; background: #10232c; border-color: #37515a; }
+</style>
+{% endblock %}

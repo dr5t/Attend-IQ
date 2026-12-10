@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="staff-requests-page">
+    <header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+            <p class="text-info small fw-bold mb-1">ACCOUNT GOVERNANCE</p>
+            <h1 class="h3 mb-1">Staff Registration Requests</h1>
+            <p class="text-white-50 mb-0">Review pending Faculty and Department Staff applications.</p>
+        </div>
+        <form class="d-flex gap-2" method="GET" action="{{ url_for('admin.staff_registration_requests') }}">
+            <input type="hidden" name="status" value="{{ status_filter }}">
+            <input class="form-control" type="search" name="q" value="{{ search }}" placeholder="Name, email, ID, department" aria-label="Search requests">
+            <button class="btn btn-outline-info" type="submit" title="Search"><i class="bi bi-search"></i></button>
+        </form>
+    </header>
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'pending' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='pending', q=search) }}"><span>Pending Requests</span><strong>{{ counts.pending }}</strong></a></div>
+        <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'approved' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='approved', q=search) }}"><span>Approved Staff</span><strong>{{ counts.approved }}</strong></a></div>
+        <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'rejected' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='rejected', q=search) }}"><span>Rejected Requests</span><strong>{{ counts.rejected }}</strong></a></div>
+        <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'needs_correction' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='needs_correction', q=search) }}"><span>Needs Correction</span><strong>{{ counts.needs_correction }}</strong></a></div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        {% for status, label in [('pending', 'Pending Requests'), ('approved', 'Approved Staff'), ('rejected', 'Rejected Requests'), ('needs_correction', 'Needs Correction'), ('all', 'All Requests')] %}
+        <a class="btn btn-sm {{ 'btn-info text-dark' if status_filter == status else 'btn-outline-secondary' }}" href="{{ url_for('admin.staff_registration_requests', status=status, q=search) }}">{{ label }}</a>
+        {% endfor %}
+    </div>
+
+    <div class="table-responsive request-table-wrap">
+        <table class="table table-dark table-hover align-middle mb-0">
+            <thead><tr>
+                <th>Staff Name</th><th>Employee ID</th><th>Email</th><th>Department</th>
+                <th>Designation</th><th>Registration Date</th><th>Method</th><th>Status</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+                {% for item in requests %}
+                <tr>
+                    <td class="fw-semibold">{{ item.user.full_name or item.user.username }}</td>
+                    <td>{{ item.user.employee_id or '-' }}</td>
+                    <td>{{ item.user.email or '-' }}</td>
+                    <td>{{ item.user.department or '-' }}</td>
+                    <td>{{ item.user.designation or item.user.role }}</td>
+                    <td>{{ item.submitted_at.strftime('%Y-%m-%d %H:%M') if item.submitted_at else '-' }}</td>
+                    <td>{{ item.user.registration_method or '-' }}</td>
+                    <td><span class="badge text-bg-{{ 'warning' if item.status == 'pending' else 'success' if item.status == 'approved' else 'danger' if item.status == 'rejected' else 'info' }}">{{ item.status.replace('_', ' ')|title }}</span></td>
+                    <td class="request-actions">
+                        <a class="btn btn-sm btn-outline-light" href="{{ url_for('admin.staff_registration_request_detail', request_id=item.id) }}" title="View details"><i class="bi bi-eye"></i></a>
+                        {% if item.status == 'pending' %}
+                        <form class="d-inline" method="POST" action="{{ url_for('admin.approve_staff_registration_request', request_id=item.id) }}" onsubmit="return confirm('Approve this staff registration?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-sm btn-outline-success" type="submit" title="Approve"><i class="bi bi-check-lg"></i></button>
+                        </form>
+                        <details class="request-action-popover"><summary class="btn btn-sm btn-outline-warning" title="Request correction"><i class="bi bi-pencil-square"></i></summary>
+                            <form method="POST" action="{{ url_for('admin.request_staff_registration_correction', request_id=item.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <label class="form-label small" for="correction-{{ item.id }}">Correction message</label>
+                                <textarea class="form-control form-control-sm mb-2" id="correction-{{ item.id }}" name="message" maxlength="2000" required></textarea>
+                                <button class="btn btn-sm btn-warning" type="submit">Request correction</button>
+                            </form>
+                        </details>
+                        <details class="request-action-popover"><summary class="btn btn-sm btn-outline-danger" title="Reject"><i class="bi bi-x-lg"></i></summary>
+                            <form method="POST" action="{{ url_for('admin.reject_staff_registration_request', request_id=item.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <label class="form-label small" for="reason-{{ item.id }}">Rejection reason</label>
+                                <textarea class="form-control form-control-sm mb-2" id="reason-{{ item.id }}" name="reason" maxlength="2000" required></textarea>
+                                <button class="btn btn-sm btn-danger" type="submit">Confirm rejection</button>
+                            </form>
+                        </details>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td class="text-center text-white-50 py-5" colspan="9">No requests match this view.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<style>
+    .staff-requests-page { color: #eef4f5; }
+    .staff-requests-page .form-control { min-width: 230px; background: #10232c; border-color: #37515a; color: #f2f7f8; }
+    .request-stat { display: flex; justify-content: space-between; align-items: center; gap: .75rem; min-height: 76px; padding: 1rem; border: 1px solid #344d56; border-radius: 6px; background: rgba(14,30,39,.9); color: #cedde1; text-decoration: none; }
+    .request-stat strong { color: #4bcfbe; font-size: 1.5rem; }
+    .request-stat.active { border-color: #4bcfbe; }
+    .request-table-wrap { border: 1px solid #344d56; border-radius: 6px; }
+    .request-actions { white-space: nowrap; }
+    .request-action-popover { display: inline-block; position: relative; }
+    .request-action-popover summary { display: inline-block; list-style: none; cursor: pointer; }
+    .request-action-popover summary::-webkit-details-marker { display: none; }
+    .request-action-popover form { position: absolute; z-index: 20; right: 0; top: 2rem; width: min(290px, 85vw); padding: .8rem; border: 1px solid #526b73; border-radius: 6px; background: #122831; box-shadow: 0 12px 30px #0008; white-space: normal; }
+    .request-action-popover textarea { min-width: 100%; color: #fff; background: #0c1c23; border-color: #405b64; }
+    @media (max-width: 720px) { .staff-requests-page header form { width: 100%; } .staff-requests-page header form .form-control { min-width: 0; } }
+</style>
+{% endblock %}

@@ -2,12 +2,13 @@ from flask import Blueprint, render_template, redirect, url_for, request, flash,
 auth_bp = Blueprint('auth', __name__)
 
 from flask_login import login_user, logout_user, login_required, current_user
-from models import User, db
+from models import User, StaffRegistrationRequest, AuditLog, db
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import face_recognition
 import hmac
 import re
+import uuid
 from datetime import datetime
 from sqlalchemy import or_
 from config import TOLERANCE
@@ -66,6 +67,8 @@ def login():
         session.pop('pending_staff_user_id', None)
         session.pop('staff_face_liveness', None)
         session.pop('staff_face_attempts', None)
+        session.pop('pending_correction_user_id', None)
+        session.pop('pending_correction_expires_at', None)
         pending_user_id = None
 
         username = request.form.get('username', '').strip()
@@ -73,8 +76,24 @@ def login():
         user = User.query.filter(or_(User.username == username, User.email == username.lower())).first()
         if not user or not check_password_hash(user.password_hash, password):
             flash('Invalid username or password.')
+        elif user.account_status == 'pending':
+            flash('Your registration request is awaiting administrator approval.')
+        elif user.account_status == 'needs_correction':
+            registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
+            if registration_request and registration_request.status == 'needs_correction':
+                session['pending_correction_user_id'] = user.id
+                session['pending_correction_expires_at'] = int(datetime.utcnow().timestamp()) + 600
+                return render_template(
+                    'registration_correction.html', registration_request=registration_request,
+                    applicant=user, csrf_token=_csrf_token()
+                )
+            flash('Your registration needs correction. Contact an administrator.')
+        elif user.account_status == 'rejected':
+            registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
+            reason = registration_request.rejection_reason if registration_request else None
+            flash(f'Your staff registration was rejected. {reason or "Contact an administrator for details."}')
         elif user.account_status != 'active':
-            flash('This account is awaiting administrator approval or has been disabled.')
+            flash('This account is not approved or has been disabled.')
         elif not user.face_embedding and not user.face_encoding_path:
             flash('No face is registered for this account. Contact an authorized administrator.')
         else:
@@ -170,8 +189,22 @@ def register_staff():
                     biometric_consent=True,
                 )
                 db.session.add(user)
+                db.session.flush()
+                registration_request = StaffRegistrationRequest(
+                    request_code=str(uuid.uuid4()),
+                    user_id=user.id,
+                    status='pending',
+                    submitted_at=datetime.utcnow(),
+                )
+                db.session.add(registration_request)
+                db.session.add(AuditLog(
+                    user_name=user.username,
+                    role=user.role,
+                    action='Staff registration submitted',
+                    details=f'Request {registration_request.request_code}',
+                ))
                 db.session.commit()
-                flash('Registration submitted. An administrator must approve your account before you can sign in.')
+                flash('Your registration request has been submitted successfully. Please wait for Admin approval.')
                 return redirect(url_for('auth.login'))
             except ValueError as error:
                 db.session.rollback()
@@ -183,10 +216,87 @@ def register_staff():
     return render_template('registration.html', csrf_token=_csrf_token())
 
 
+@auth_bp.route('/registration/correction', methods=['GET', 'POST'])
+def registration_correction():
+    user_id = session.get('pending_correction_user_id')
+    applicant = db.session.get(User, user_id) if user_id else None
+    expires_at = session.get('pending_correction_expires_at', 0)
+    if not applicant or applicant.role not in ('Faculty', 'Department Staff') or datetime.utcnow().timestamp() > expires_at:
+        session.pop('pending_correction_user_id', None)
+        session.pop('pending_correction_expires_at', None)
+        return redirect(url_for('auth.login'))
+    registration_request = StaffRegistrationRequest.query.filter_by(user_id=applicant.id).first_or_404()
+    if applicant.account_status != 'needs_correction' or registration_request.status != 'needs_correction':
+        return 'No correction is currently requested', 409
+
+    if request.method == 'POST':
+        if not _valid_csrf_token():
+            return 'Invalid CSRF token', 400
+        full_name = request.form.get('full_name', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        employee_id = request.form.get('employee_id', '').strip()
+        department = request.form.get('department', '').strip()
+        username = request.form.get('username', '').strip()
+        if not all((full_name, email, employee_id, department, username)):
+            flash('Complete all required fields.')
+        elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            flash('Enter a valid official email address.')
+        elif len(full_name) > 150 or len(email) > 254 or len(employee_id) > 80 or len(department) > 100 or len(username) > 150:
+            flash('One or more fields exceed the allowed length.')
+        elif User.query.filter(or_(
+            (User.username == username) & (User.id != applicant.id),
+            (User.email == email) & (User.id != applicant.id),
+            (User.employee_id == employee_id) & (User.id != applicant.id),
+        )).first():
+            flash('Username, email, or employee ID is already in use.')
+        else:
+            applicant.full_name = full_name
+            applicant.email = email
+            applicant.employee_id = employee_id
+            applicant.department = department
+            applicant.username = username
+            photo = request.files.get('photo')
+            if photo and photo.filename:
+                if _oversized_image_request() or os.path.splitext(photo.filename)[1].lower() not in ('.jpg', '.jpeg', '.png'):
+                    flash('Choose a JPG, JPEG, or PNG image no larger than 5 MB.')
+                    return render_template('registration_correction.html', registration_request=registration_request, csrf_token=_csrf_token())
+                try:
+                    encoding, _, _, _ = extract_face_embedding(photo.read())
+                    applicant.face_embedding = encrypt_face_embedding(encoding)
+                    applicant.face_encoding_path = None
+                    applicant.registration_method = 'photo_upload'
+                except ValueError as error:
+                    flash(str(error))
+                    return render_template('registration_correction.html', registration_request=registration_request, applicant=applicant, csrf_token=_csrf_token())
+            applicant.account_status = 'pending'
+            registration_request.status = 'pending'
+            registration_request.submitted_at = datetime.utcnow()
+            registration_request.reviewed_by_admin_id = None
+            registration_request.reviewed_at = None
+            registration_request.correction_message = None
+            db.session.add(applicant)
+            db.session.add(registration_request)
+            db.session.add(AuditLog(
+                user_name=applicant.username,
+                role=applicant.role,
+                action='Resubmitted staff registration correction',
+                details=f'Request {registration_request.request_code}',
+            ))
+            db.session.commit()
+            session.pop('pending_correction_user_id', None)
+            session.pop('pending_correction_expires_at', None)
+            flash('Your corrected registration request has been resubmitted for Admin approval.')
+            return redirect(url_for('auth.login'))
+
+    return render_template('registration_correction.html', registration_request=registration_request, applicant=applicant, csrf_token=_csrf_token())
+
+
 @auth_bp.route('/api/registration/face-check', methods=['POST'])
 def registration_face_check():
     if not _valid_csrf_token():
         return jsonify(status='error', message='Form expired. Reload the page and try again.'), 400
+    if request.form.get('biometric_consent') != 'on':
+        return jsonify(status='error', message='Consent is required before face image processing.'), 403
     if _oversized_image_request():
         return jsonify(status='error', message='Image upload must be no larger than 5 MB.'), 413
     photo = request.files.get('photo')

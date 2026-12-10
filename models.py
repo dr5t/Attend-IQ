@@ -55,6 +55,21 @@ class User(UserMixin, db.Model):
             if p.name == perm_name: return True
         return False
 
+class StaffRegistrationRequest(db.Model):
+    __tablename__ = 'staff_registration_request'
+
+    id = db.Column(db.Integer, primary_key=True)
+    request_code = db.Column(db.String(36), unique=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), unique=True, nullable=False)
+    status = db.Column(db.String(30), nullable=False, default='pending', index=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_by_admin_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'))
+    reviewed_at = db.Column(db.DateTime)
+    rejection_reason = db.Column(db.Text)
+    correction_message = db.Column(db.Text)
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('staff_registration_request', uselist=False, cascade='all, delete-orphan'))
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_admin_id])
+
 class Student(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     erp_id = db.Column(db.String(50), unique=True, nullable=False)

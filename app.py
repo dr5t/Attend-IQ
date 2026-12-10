@@ -30,6 +30,7 @@ def create_app():
     def reject_inactive_accounts():
         if current_user.is_authenticated and hasattr(current_user, 'account_status') and current_user.account_status != 'active':
             logout_user()
+            session.clear()
 
     @app.context_processor
     def inject_csrf_token():
@@ -82,8 +83,8 @@ if __name__ == '__main__':
         
         role_perms = {
             'Super Admin': ['all'],
-            'IT Admin': ['system_config', 'view_users', 'view_logs'],
-            'Department Admin': ['manage_department', 'view_students', 'view_logs'],
+            'IT Admin': ['system_config', 'view_users', 'view_logs', 'manage_staff_requests'],
+            'Department Admin': ['manage_department', 'view_students', 'view_logs', 'manage_staff_requests'],
             'Faculty': ['view_students', 'manage_leaves'],
             'Department Staff': ['view_students', 'manage_leaves'],
             'Proctor': ['monitor_batch']
