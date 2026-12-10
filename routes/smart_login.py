@@ -15,7 +15,7 @@ import threading
 import json
 import time
 import cv2
-import gc
+from routes.auth import admin_face_login, _valid_csrf_token, _oversized_image_request
 
 smart_login_bp = Blueprint('smart_login', __name__)
 
@@ -125,6 +125,8 @@ def calculate_ear(eye):
 
 @smart_login_bp.route('/api/global_face_login', methods=['POST'])
 def global_face_login():
+    if _oversized_image_request():
+        return {'status': 'fail', 'message': 'Camera frame too large.'}, 413
     if not FACE_CACHE:
         refresh_face_cache()
     
@@ -135,8 +137,7 @@ def global_face_login():
     user_lng = request.form.get('longitude')
     entry_type = request.form.get('entry_type', 'IN')
     session['current_entry_type'] = entry_type
-    if not user_lat or not user_lng:
-         return {'status': 'fail', 'message': 'Location permissions required for attendance.'}
+
 
     def validate_location(role, department=None):
         if role == 'Super Admin':
@@ -157,44 +158,27 @@ def global_face_login():
                 return False, f'Micro-Zone validation error: {str(e)}'
         return True, ""
 
-    file = request.files['image']
     try:
-        from config import FRAME_RESIZE
-        # Save image temporarily
-        temp_img_path = "temp_face.jpg"
-        file.save(temp_img_path)
-        
-        # Optimize: Resize image to reduce memory and CPU usage
-        img = cv2.imread(temp_img_path)
-        if img is None:
-            return {'status': 'error', 'message': 'Invalid image uploaded'}, 400
-            
-        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
-        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
-        
-        # Store for intruder alert (original resolution)
-        unknown_image = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        
-        face_locations = face_recognition.face_locations(rgb_small_img)
-        if not face_locations:
-             # Cleanup
-             if os.path.exists(temp_img_path): os.remove(temp_img_path)
-             return {'status': 'fail', 'message': 'Align face in frame...'}
+        from utils.face_handler import extract_face_embedding
+        frame = request.files['image'].read()
+        unknown_encoding, location, _, _ = extract_face_embedding(frame)
+        unknown_image = cv2.cvtColor(cv2.imdecode(np.frombuffer(frame, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    except ValueError as error:
+        session.pop('admin_blink', None)
+        return {'status': 'fail', 'message': str(error)}
+    except Exception:
+        return {'status': 'fail', 'message': 'Camera frame could not be processed. Try password sign-in.'}
 
-        unknown_encodings = face_recognition.face_encodings(rgb_small_img, face_locations)
-    except Exception as e:
-        print(f"DEBUG: Image processing error: {e}")
-        if os.path.exists(temp_img_path): os.remove(temp_img_path)
-        return {'status': 'error', 'message': f'Processing error: {str(e)}'}, 400
-    
-    if not unknown_encodings:
-         if os.path.exists(temp_img_path): os.remove(temp_img_path)
-         return {'status': 'fail', 'message': 'Align face in frame...'}
-    
-    unknown_encoding = unknown_encodings[0]
     pending_user_id = session.get('pending_user_type_id')
     current_step = session.get('challenge_step', None)
     
+    if pending_user_id:
+        with CACHE_LOCK:
+            reference = FACE_CACHE.get(pending_user_id)
+        if reference is None or not float(face_recognition.face_distance([reference], unknown_encoding)[0]) <= TOLERANCE:
+            session.pop('pending_user_type_id', None)
+            session.pop('challenge_step', None)
+            pending_user_id = None
     if not pending_user_id:
         with CACHE_LOCK:
             known_ids = list(FACE_CACHE.keys())
@@ -211,14 +195,22 @@ def global_face_login():
         if len(face_distances) > 1:
             sorted_dists = np.sort(face_distances)
             if (sorted_dists[1] - sorted_dists[0]) < 0.05:
-                return {'status': 'fail', 'message': 'Ambiguous match. Please stand alone.'}
+                return {'status': 'fail', 'message': 'More than one account looks similar. Use password sign-in.'}
         
         if min_dist <= current_tolerance:
             session.pop('unknown_start', None)
             session.pop('alert_sent', None)
             
             matched_id = known_ids[best_match_index]
-            if matched_id.startswith('u_') or matched_id.startswith('file:admin:') or matched_id.startswith('file:staff:'):
+            if matched_id.startswith('u_'):
+                if not _valid_csrf_token():
+                    return {'status': 'fail', 'message': 'Session expired. Reload this page.'}, 400
+                user = db.session.get(User, int(matched_id[2:]))
+                return admin_face_login(user, unknown_encoding, unknown_image, location)
+            session.pop('admin_blink', None)
+            if not user_lat or not user_lng:
+                return {'status': 'fail', 'message': 'Location permissions required for attendance.'}
+            if matched_id.startswith('file:admin:') or matched_id.startswith('file:staff:'):
                 return {'status': 'fail', 'message': 'Staff sign-in requires username, password, and live face verification.'}
             matched_distance = float(face_distances[best_match_index])
             brightness = np.mean(unknown_image)
@@ -238,18 +230,7 @@ def global_face_login():
             session['eye_state'] = 'open' 
             
             display_name = "User"
-            if matched_id.startswith('u_'):
-                u = User.query.get(int(matched_id.split('_')[1]))
-                if u: 
-                    display_name = u.username
-                    if session.get('drift_count', 0) >= 3:
-                        u.requires_reenrollment = True
-                        db.session.commit()
-                log_entry = FaceAccuracyLog(user_type='staff_admin', user_name=display_name, euclidean_distance=matched_distance, lighting_condition=lighting)
-                db.session.add(log_entry)
-                db.session.commit()
-                
-            elif matched_id.startswith('s_'):
+            if matched_id.startswith('s_'):
                 s = Student.query.get(int(matched_id.split('_')[1]))
                 if s: 
                     display_name = s.name
@@ -302,7 +283,8 @@ def global_face_login():
                     except Exception as e:
                         print(f"[ERROR] Failed to send intruder alert: {e}")
 
-        custom_msg = "Verifying face..."
+        session.pop('admin_blink', None)
+        custom_msg = "No matching face. Improve lighting or use password sign-in."
         status_code = 'verifying_face'
         if elapsed > 15:
              custom_msg = "INTRUDER DETECTED! ACCESS DENIED."
@@ -317,8 +299,9 @@ def global_face_login():
         }
 
     # Liveness Check / Challenge Step
-    # Landmarks need to be based on the same image used for encodings (rgb_small_img)
-    face_landmarks_list = face_recognition.face_landmarks(rgb_small_img, face_locations)
+    if not user_lat or not user_lng:
+        return {'status': 'fail', 'message': 'Location permissions required for attendance.'}
+    face_landmarks_list = face_recognition.face_landmarks(unknown_image, [location])
     if not face_landmarks_list:
         return {'status': 'challenge', 'message': "Keep face in frame..."}
     
@@ -420,10 +403,6 @@ def global_face_login():
         else:
             msg = f"Blink {target_blinks} times ({current_blink_count}/{target_blinks})"
 
-    # Cleanup memory
-    if os.path.exists(temp_img_path):
-        os.remove(temp_img_path)
-    gc.collect()
 
     return {'status': 'challenge', 'message': msg, 'step': current_step}
 

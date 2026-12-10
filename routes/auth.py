@@ -7,6 +7,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import face_recognition
 import hmac
+import time
+import math
 import re
 import uuid
 from datetime import datetime
@@ -16,6 +18,7 @@ from utils.face_handler import (
     encrypt_face_embedding,
     extract_face_embedding,
     load_user_face_embedding,
+    decrypt_face_embedding,
 )
 
 
@@ -32,6 +35,97 @@ def _valid_csrf_token():
     expected = session.get('_csrf_token', '')
     supplied = request.headers.get('X-CSRF-Token') or request.form.get('csrf_token', '')
     return bool(expected and supplied and hmac.compare_digest(expected, supplied))
+
+
+ADMIN_ROLES = ('Super Admin', 'IT Admin', 'Department Admin')
+
+
+def _needs_camera(user):
+    return (user.role in ADMIN_ROLES and user.registration_method in (None, 'awaiting_camera')
+            and not user.face_embedding and not user.face_encoding_path)
+
+
+def _admin_login(user, method):
+    session.clear()
+    login_user(user, fresh=True)
+    session.permanent = True
+    db.session.add(AuditLog(user_name=user.username, role=user.role, action=method))
+    db.session.commit()
+    return url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
+
+
+def _live_blink(key, user, rgb, location):
+    state = session.get(key, {})
+    if state.get('id') != user.id or state.get('expires', 0) < time.time():
+        state = dict(id=user.id, expires=time.time() + 35, phase='start')
+    landmarks = face_recognition.face_landmarks(rgb, [location])
+    if not landmarks:
+        return 'Eyes not visible. Face the camera in better light.'
+    ratio = sum(_eye_aspect_ratio(landmarks[0][side]) for side in ('left_eye', 'right_eye')) / 2
+    if state['phase'] == 'start' and ratio > 0.25:
+        state['phase'] = 'close'
+    elif state['phase'] == 'close' and ratio < 0.21:
+        state['phase'] = 'open'
+    elif state['phase'] == 'open' and ratio > 0.25:
+        session.pop(key, None)
+        return None
+    session[key] = state
+    return 'Close both eyes briefly, then open them.' if state['phase'] == 'close' else 'Open both eyes and look straight ahead.'
+
+
+def admin_face_login(user, encoding, rgb, location):
+    if not user or user.role not in ADMIN_ROLES or user.account_status not in ('active', 'approved'):
+        session.pop('admin_blink', None)
+        return dict(status='fail', message='Face sign-in unavailable for this account. Use the sign-in form.')
+    try:
+        known = load_user_face_embedding(user)
+        distance = float(face_recognition.face_distance([known], encoding)[0])
+        if not math.isfinite(distance) or not distance <= TOLERANCE:
+            raise ValueError
+        message = _live_blink('admin_blink', user, rgb, location)
+    except Exception:
+        session.pop('admin_blink', None)
+        return dict(status='fail', message='Face could not be verified. Use your password.')
+    if message:
+        return dict(status='challenge', message=message)
+    return dict(status='success', redirect=_admin_login(user, 'Admin live face sign-in'))
+
+
+def _enroll_admin(user, image_bytes, encoding, location):
+    import cv2
+    import numpy as np
+    if request.form.get('consent') != 'yes':
+        return jsonify(status='error', message='Confirm biometric consent first.'), 400
+    reference = session.get('camera_reference')
+    if reference:
+        known = decrypt_face_embedding(bytes.fromhex(reference))
+        distance = float(face_recognition.face_distance([known], encoding)[0])
+        if not math.isfinite(distance) or not distance <= TOLERANCE:
+            session.pop('camera_reference', None)
+            session.pop('enroll_blink', None)
+            return jsonify(status='fail', message='Face changed. Start again with only your face visible.')
+    rgb = cv2.cvtColor(cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    message = _live_blink('enroll_blink', user, rgb, location)
+    if message:
+        if not reference and session.get('enroll_blink', {}).get('phase') == 'close':
+            session['camera_reference'] = encrypt_face_embedding(encoding).hex()
+        return jsonify(status='challenge', message=message)
+    if not reference:
+        return jsonify(status='error', message='Please restart registration.'), 400
+    encrypted = encrypt_face_embedding(encoding)
+    changed = User.query.filter_by(id=user.id, role=user.role, account_status=user.account_status,
+        registration_method=user.registration_method, face_embedding=None, face_encoding_path=None,
+        password_hash=user.password_hash).update(dict(face_embedding=encrypted, registration_method='live_camera',
+        registered_at=datetime.utcnow(), biometric_consent=True))
+    if changed != 1:
+        db.session.rollback()
+        return jsonify(status='error', message='Account changed. Sign in again.'), 409
+    target = _admin_login(user, 'Admin live face registration')
+    from routes import smart_login
+    with smart_login.CACHE_LOCK:
+        if smart_login.FACE_CACHE:
+            smart_login.FACE_CACHE[user.get_id()] = encoding
+    return jsonify(status='success', redirect=target)
 
 
 def _staff_redirect(user):
@@ -59,6 +153,9 @@ def login():
     if current_user.is_authenticated:
         return redirect(_staff_redirect(current_user))
 
+    if request.method == 'POST' or request.args.get('cancel'):
+        for key in ('camera_reference', 'camera_expiry', 'enroll_blink', 'pending_staff_user_id'):
+            session.pop(key, None)
     pending_user_id = session.get('pending_staff_user_id')
     if request.method == 'POST':
         if not _valid_csrf_token():
@@ -94,6 +191,11 @@ def login():
             flash(f'Your staff registration was rejected. {reason or "Contact an administrator for details."}')
         elif user.account_status not in ('active', 'approved'):
             flash('This account is not approved or has been disabled.')
+        elif _needs_camera(user):
+            pending_user_id = session['pending_staff_user_id'] = user.id
+            session['camera_expiry'] = time.time() + 300
+        elif user.role in ADMIN_ROLES:
+            return redirect(_admin_login(user, 'Admin password sign-in'))
         elif not user.face_embedding and not user.face_encoding_path:
             flash('No face is registered for this account. Contact an authorized administrator.')
         else:
@@ -123,6 +225,7 @@ def login():
     return render_template(
         'login.html', role_type=role_type, csrf_token=_csrf_token(),
         pending_verification=bool(pending_user_id),
+        enrolling=bool(pending_user_id and _needs_camera(pending_user)),
         pending_username=pending_user.username if pending_user_id else ''
     )
 
@@ -324,6 +427,10 @@ def verify_staff_face():
     user = db.session.get(User, user_id) if user_id else None
     if not user or user.account_status not in ('active', 'approved'):
         return jsonify(status='error', message='Sign in with your password first.'), 401
+    if session.get('camera_expiry') or _needs_camera(user):
+        if not _needs_camera(user) or session.get('camera_expiry', 0) < time.time():
+            session.clear()
+            return jsonify(status='error', message='Registration expired. Sign in again.'), 401
     photo = request.files.get('photo')
     if not photo:
         return jsonify(status='fail', message='No camera image received.'), 400
@@ -331,6 +438,8 @@ def verify_staff_face():
     try:
         image_bytes = photo.read()
         encoding, location, width, height = extract_face_embedding(image_bytes)
+        if _needs_camera(user):
+            return _enroll_admin(user, image_bytes, encoding, location)
         known_encoding = load_user_face_embedding(user)
         distance = float(face_recognition.face_distance([known_encoding], encoding)[0])
         if distance > TOLERANCE:

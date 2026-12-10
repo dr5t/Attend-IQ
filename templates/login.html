@@ -4,26 +4,30 @@
 <section class="staff-auth-wrap">
     <div class="staff-auth-panel">
         <p class="staff-auth-kicker">ATTENDIQ / SECURE ACCESS</p>
-        <h1>{{ 'Face Verification' if pending_verification else role_type ~ ' Sign In' }}</h1>
+        <h1>{{ 'Register your face' if enrolling else 'Face Verification' if pending_verification else role_type ~ ' Sign In' }}</h1>
 
         {% if pending_verification %}
-        <p class="staff-auth-copy">Password accepted for <strong>{{ pending_username }}</strong>. Complete the live face check to continue.</p>
+        <p class="staff-auth-copy">Password accepted for <strong>{{ pending_username }}</strong>. Follow the camera prompts to continue.</p>
+        {% if enrolling %}
+        <label class="mb-3"><input type="checkbox" id="cameraConsent"> I consent to storing an encrypted face template for administrator sign-in.</label>
+        {% endif %}
         <div class="staff-camera-frame">
             <video id="authVideo" autoplay muted playsinline></video>
             <div class="staff-camera-guide"></div>
         </div>
         <p id="authStatus" class="staff-auth-status" role="status">Allow camera access, then keep your face centered and blink once.</p>
-        <button id="startAuthCamera" class="btn btn-info w-100" type="button"><i class="bi bi-camera-video"></i> Start Face Verification</button>
-        <a class="staff-auth-link" href="{{ url_for('auth.login') }}">Cancel and sign in again</a>
+        <button id="startAuthCamera" class="btn btn-info w-100" type="button"><i class="bi bi-camera-video"></i> {{ 'Register with live camera' if enrolling else 'Start Face Verification' }}</button>
+        <a class="staff-auth-link" href="{{ url_for('auth.login', cancel=1) }}">Cancel and sign in again</a>
         {% else %}
-        <p class="staff-auth-copy">Use your approved staff account. Face verification is required after your password.</p>
+        <p class="staff-auth-copy">Admins can sign in with a password or register their face on first sign-in. Staff need a password and face verification.</p>
+        <p><a class="staff-auth-link" href="{{ url_for('index') }}">Sign in with live camera</a></p>
         <form method="POST" action="{{ url_for('auth.login') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label class="form-label" for="username">Username or official email</label>
             <input class="form-control mb-3" type="text" name="username" id="username" autocomplete="username" required>
             <label class="form-label" for="password">Password</label>
             <input class="form-control mb-4" type="password" name="password" id="password" autocomplete="current-password" required>
-            <button class="btn btn-info w-100" type="submit">Continue to Face Verification</button>
+            <button class="btn btn-info w-100" type="submit">Sign in</button>
         </form>
         <a class="staff-auth-link" href="{{ url_for('auth.register_staff') }}">Register faculty or department staff</a>
         {% endif %}
@@ -65,6 +69,11 @@
     window.addEventListener('beforeunload', stopAuthCamera);
 
     startAuthCamera.addEventListener('click', async () => {
+        const consent = document.getElementById('cameraConsent');
+        if (consent && !consent.checked) {
+            authStatus.textContent = 'Confirm your consent before starting the camera.';
+            return;
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             authStatus.textContent = 'Camera access requires a modern browser on localhost or HTTPS.';
             return;
@@ -85,12 +94,14 @@
         if (authBusy || !authVideo.videoWidth) return;
         authBusy = true;
         const canvas = document.createElement('canvas');
-        canvas.width = authVideo.videoWidth;
-        canvas.height = authVideo.videoHeight;
+        const scale = Math.min(1, 640 / authVideo.videoWidth);
+        canvas.width = Math.round(authVideo.videoWidth * scale);
+        canvas.height = Math.round(authVideo.videoHeight * scale);
         canvas.getContext('2d').drawImage(authVideo, 0, 0);
         const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
         if (!image) { authBusy = false; return; }
         const data = new FormData();
+        if (document.getElementById('cameraConsent')?.checked) data.append('consent', 'yes');
         data.append('photo', image, 'camera.jpg');
         try {
             const response = await fetch('{{ url_for("auth.verify_staff_face") }}', {
@@ -101,7 +112,7 @@
             if (result.status === 'success') {
                 stopAuthCamera();
                 window.location.assign(result.redirect);
-            } else if (response.status === 401 && result.status === 'error') {
+            } else if (result.status === 'error') {
                 stopAuthCamera();
                 startAuthCamera.disabled = false;
             }

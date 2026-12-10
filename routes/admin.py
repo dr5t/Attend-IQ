@@ -323,29 +323,32 @@ def add_user():
     if not all((full_name, email, employee_id, department, username)) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         flash('Full name, valid email, employee ID, and department are required.')
         return redirect(url_for('admin.manage_users'))
-    if request.form.get('biometric_consent') != 'on':
-        flash('Biometric consent is required before face registration.')
-        return redirect(url_for('admin.manage_users'))
-
     if User.query.filter(or_(User.username == username, User.email == email, User.employee_id == employee_id)).first():
         flash('Username, email, or employee ID is already registered.')
         return redirect(url_for('admin.manage_users'))
-    file = request.files.get('photo')
-    if not file or not file.filename or os.path.splitext(file.filename)[1].lower() not in ('.jpg', '.jpeg', '.png'):
-        flash('Upload a JPG, JPEG, or PNG face photo.')
-        return redirect(url_for('admin.manage_users'))
-    if request.content_length and request.content_length > 6 * 1024 * 1024:
-        flash('Image upload must be no larger than 5 MB.')
-        return redirect(url_for('admin.manage_users'))
-    try:
-        encoding, _, _, _ = extract_face_embedding(file.read())
-        encrypted_embedding = encrypt_face_embedding(encoding)
-    except ValueError as error:
-        flash(str(error))
-        return redirect(url_for('admin.manage_users'))
-    except Exception:
-        flash('Face processing failed. Check the encryption configuration.')
-        return redirect(url_for('admin.manage_users'))
+    enroll = role in elevated_roles
+    encrypted_embedding = None
+    if not enroll:
+        if request.form.get('biometric_consent') != 'on':
+            flash('Biometric consent is required before face registration.')
+            return redirect(url_for('admin.manage_users'))
+
+        file = request.files.get('photo')
+        if not file or not file.filename or os.path.splitext(file.filename)[1].lower() not in ('.jpg', '.jpeg', '.png'):
+            flash('Upload a JPG, JPEG, or PNG face photo.')
+            return redirect(url_for('admin.manage_users'))
+        if request.content_length and request.content_length > 6 * 1024 * 1024:
+            flash('Image upload must be no larger than 5 MB.')
+            return redirect(url_for('admin.manage_users'))
+        try:
+            encoding, _, _, _ = extract_face_embedding(file.read())
+            encrypted_embedding = encrypt_face_embedding(encoding)
+        except ValueError as error:
+            flash(str(error))
+            return redirect(url_for('admin.manage_users'))
+        except Exception:
+            flash('Face processing failed. Check the encryption configuration.')
+            return redirect(url_for('admin.manage_users'))
 
     new_user = User(
         username=username,
@@ -357,16 +360,16 @@ def add_user():
         department=department,
         designation=role,
         face_embedding=encrypted_embedding,
-        registration_method='photo_upload',
+        registration_method='awaiting_camera' if enroll else 'photo_upload',
         registered_at=datetime.utcnow(),
         account_status='active',
-        biometric_consent=True,
+        biometric_consent=not enroll,
     )
     db.session.add(new_user)
     db.session.commit()
 
     log_audit(current_user.username, current_user.role, f"Created User: {username} ({role})")
-    flash('User added successfully.')
+    flash('Admin created. Sign in with the assigned password to register a live face.' if enroll else 'User added successfully.')
     return redirect(url_for('admin.manage_users'))
 
 @admin_bp.route('/users/delete/<int:user_id>', methods=['POST'])
@@ -410,7 +413,7 @@ def edit_user(user_id):
         elevated_roles = ('Super Admin', 'IT Admin', 'Department Admin')
         if role not in ('Faculty', 'Department Staff', 'Proctor') + elevated_roles:
             return "Invalid role", 400
-        if role in elevated_roles and current_user.role != 'Super Admin':
+        if (user.role in elevated_roles or role in elevated_roles) and current_user.role != 'Super Admin':
             return "Only a Super Admin can assign administrator roles", 403
         if password and len(password) < 12:
             flash('Password must contain at least 12 characters.')
@@ -425,6 +428,8 @@ def edit_user(user_id):
         if password: 
             user.password_hash = generate_password_hash(password)
         file = request.files.get('photo')
+        if file and file.filename and role in elevated_roles:
+            return 'Administrator face registration requires a live camera.', 400
         if file and file.filename != '':
              if user.face_encoding_path and os.path.exists(user.face_encoding_path):
                  try:

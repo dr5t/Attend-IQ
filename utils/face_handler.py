@@ -32,8 +32,10 @@ def extract_face_embedding(image_bytes):
 
     rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
     locations = face_recognition.face_locations(rgb_image, model="hog")
-    if len(locations) != 1:
-        raise ValueError("The image must contain exactly one detectable face.")
+    if not locations:
+        raise ValueError("No face detected. Move closer and light your face from the front.")
+    if len(locations) > 1:
+        raise ValueError("Multiple faces detected. Only one person should be in view.")
 
     encodings = face_recognition.face_encodings(rgb_image, locations)
     if len(encodings) != 1:

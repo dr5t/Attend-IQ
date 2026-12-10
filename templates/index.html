@@ -12,7 +12,7 @@
     <div class="col-md-6 text-center">
 
         <div class="scanner-container">
-            <video id="video" class="scanner-video" autoplay muted></video>
+            <video id="video" class="scanner-video" autoplay muted playsinline></video>
 
             <canvas id="overlay-mesh" class="scanner-overlay"></canvas>
             <div id="scanner-border" class="scanner-border scan-idle"></div>
@@ -21,9 +21,10 @@
 
 
         <div id="status-text" class="mt-3 text-white h5 text-shadow-black">
-            Position face &amp; Blink 3 times to verify
+            Look straight at the camera and follow the prompts.
         </div>
 
+        <a class="btn btn-outline-light mt-2" href="{{ url_for('auth.login', role='management') }}">Admin password login or first-time setup</a>
         <div class="mt-3 bg-dark p-2 rounded d-inline-block border border-secondary">
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" name="entry_type_global" id="entryInGlobal" value="IN"
@@ -86,7 +87,7 @@
 
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             console.error("Camera API not supported.");
-            statusText.innerText = "Camera API not supported in this browser";
+            statusText.innerText = "Camera requires HTTPS or localhost. You can use password login.";
             statusText.classList.add('text-danger');
         } else {
             navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } })
@@ -96,7 +97,8 @@
                 })
                 .catch(err => {
                     console.error("Camera Error", err);
-                    statusText.innerText = "Camera Access Denied by Browser Settings";
+                    statusText.innerText = err.name === 'NotAllowedError' ? 'Camera permission denied. Allow access or use password login.'
+                        : err.name === 'NotFoundError' ? 'No camera found. Use password login.' : 'Camera unavailable. Close other camera apps or use password login.';
                     statusText.classList.add('text-danger');
                 });
         }
@@ -216,8 +218,10 @@
         }
         drawFaceMesh();
 
+        let busy = false;
+        window.addEventListener('pagehide', () => video.srcObject?.getTracks().forEach(track => track.stop()));
         setInterval(() => {
-            if (!scanning) return;
+            if (!scanning || busy) return;
             if (video.readyState !== 4) return; // 4 is HAVE_ENOUGH_DATA
 
             const context = canvas.getContext('2d');
@@ -230,8 +234,9 @@
 
             context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+            busy = true;
             canvas.toBlob(blob => {
-                if (!blob) return;
+                if (!blob) { busy = false; return; }
 
                 const formData = new FormData();
                 formData.append('image', blob, 'scan.jpg');
@@ -244,6 +249,7 @@
 
                 fetch("{{ url_for('smart_login.global_face_login') }}", {
                     method: 'POST',
+                    headers: { 'X-CSRF-Token': {{ csrf_token|tojson }} },
                     body: formData
                 })
                     .then(res => res.json())
@@ -293,7 +299,8 @@
                             }
                         }
                     })
-                    .catch(err => console.error("Fetch Error:", err));
+                    .catch(() => { statusText.innerText = 'Connection failed. Retry or use password login.'; })
+                    .finally(() => { busy = false; });
 
             }, 'image/jpeg');
 

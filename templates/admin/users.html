@@ -47,7 +47,7 @@
                 </div>
                 <div class="mb-3">
                     <label class="text-white-50">Role</label>
-                    <select name="role" class="form-control bg-transparent text-white"
+                    <select id="newUserRole" name="role" class="form-control bg-transparent text-white"
                         style="border-color: rgba(255,255,255,0.2);">
                         <option value="Faculty" class="text-dark">Faculty</option>
                         <option value="Department Staff" class="text-dark">Department Staff</option>
@@ -59,6 +59,8 @@
                         <option value="Proctor" class="text-dark">Proctor</option>
                     </select>
                 </div>
+                <p id="cameraNotice" class="text-info" hidden>The administrator will register their own face with a live camera on first sign-in.</p>
+                <fieldset id="photoFields">
                 <div class="mb-3">
                     <label class="text-white-50">Face Photo (JPG / JPEG / PNG)</label>
                     <input type="file" name="photo" class="form-control bg-transparent text-white"
@@ -68,6 +70,7 @@
                     <input class="form-check-input" type="checkbox" name="biometric_consent" required>
                     <label class="form-check-label text-white-50">I confirm the user has consented to encrypted face verification.</label>
                 </div>
+                </fieldset>
                 <button type="submit" class="btn btn-info w-100 shadow-sm">Create User</button>
             </form>
         </div>
@@ -126,6 +129,15 @@
 </div>
 
 <script>
+    const roleSelect = document.getElementById('newUserRole');
+    function updateFaceFields() {
+        const enroll = ['Super Admin', 'IT Admin', 'Department Admin'].includes(roleSelect.value);
+        const fields = document.getElementById('photoFields');
+        fields.disabled = fields.hidden = enroll;
+        document.getElementById('cameraNotice').hidden = !enroll;
+    }
+    roleSelect.addEventListener('change', updateFaceFields);
+    updateFaceFields();
     const toggleUserPassword = document.querySelector("#toggleUserPassword");
     const userPassword = document.querySelector("#userPassword");
 
