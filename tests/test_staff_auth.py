@@ -38,6 +38,18 @@ class StaffAuthenticationTests(unittest.TestCase):
         with self.client.session_transaction() as browser_session:
             return browser_session['_csrf_token']
 
+    def test_changed_templates_compile(self):
+        templates = (
+            'login.html', 'registration.html', 'base.html', 'admin/users.html',
+            'admin/edit_user.html', 'admin/students.html', 'admin/leaves.html',
+            'admin/timetable.html', 'admin/rules.html', 'admin/dashboard.html',
+            'staff/students.html', 'staff/edit_student.html', 'staff/leaves.html',
+            're_enroll.html',
+        )
+        for template in templates:
+            with self.subTest(template=template):
+                self.app.jinja_env.get_template(template)
+
     def _register_payload(self, username, method, csrf_token):
         return {
             'csrf_token': csrf_token,
@@ -100,6 +112,36 @@ class StaffAuthenticationTests(unittest.TestCase):
         with self.client.session_transaction() as browser_session:
             self.assertNotIn('_user_id', browser_session)
 
+    def test_incorrect_password_does_not_start_face_verification(self):
+        db.session.add(User(
+            username='faculty', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Faculty', face_embedding=b'encrypted-reference', account_status='active'
+        ))
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        response = self.client.post('/login', data={
+            'csrf_token': csrf_token, 'username': 'faculty', 'password': 'wrong-password'
+        })
+        self.assertEqual(response.status_code, 200)
+        with self.client.session_transaction() as browser_session:
+            self.assertNotIn('pending_staff_user_id', browser_session)
+            self.assertNotIn('_user_id', browser_session)
+
+    def test_disabled_account_cannot_start_face_verification(self):
+        db.session.add(User(
+            username='disabled', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Faculty', face_embedding=b'encrypted-reference', account_status='disabled'
+        ))
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        response = self.client.post('/login', data={
+            'csrf_token': csrf_token, 'username': 'disabled', 'password': 'Long-test-password-2026'
+        })
+        self.assertEqual(response.status_code, 200)
+        with self.client.session_transaction() as browser_session:
+            self.assertNotIn('pending_staff_user_id', browser_session)
+            self.assertNotIn('_user_id', browser_session)
+
     def test_face_verification_requires_a_blink_after_password(self):
         user = User(
             username='faculty', password_hash=generate_password_hash('Long-test-password-2026'),
@@ -146,6 +188,34 @@ class StaffAuthenticationTests(unittest.TestCase):
         with self.client.session_transaction() as browser_session:
             self.assertEqual(browser_session.get('_user_id'), f'u_{user.id}')
 
+    def test_incorrect_face_does_not_authenticate(self):
+        user = User(
+            username='faculty', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Faculty', face_embedding=b'encrypted-reference', account_status='active'
+        )
+        db.session.add(user)
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        with patch('routes.auth.load_user_face_embedding', return_value=np.zeros(128)):
+            self.client.post('/login', data={
+                'csrf_token': csrf_token, 'username': 'faculty', 'password': 'Long-test-password-2026'
+            })
+
+        _, encoded_image = cv2.imencode('.jpg', np.zeros((16, 16, 3), dtype=np.uint8))
+        with patch('routes.auth.extract_face_embedding', return_value=(np.ones(128), (1, 9, 9, 1), 16, 16)), \
+             patch('routes.auth.load_user_face_embedding', return_value=np.zeros(128)), \
+             patch('routes.auth.face_recognition.face_distance', return_value=np.array([0.75])):
+            response = self.client.post(
+                '/api/staff-face-verify',
+                data={'photo': (io.BytesIO(encoded_image.tobytes()), 'wrong-face.jpg')},
+                headers={'X-CSRF-Token': csrf_token},
+                content_type='multipart/form-data'
+            )
+
+        self.assertEqual(response.get_json()['status'], 'fail')
+        with self.client.session_transaction() as browser_session:
+            self.assertNotIn('_user_id', browser_session)
+
     def test_pending_staff_cannot_sign_in_until_approved(self):
         user = User(
             username='waiting', password_hash=generate_password_hash('Long-test-password-2026'),
@@ -163,6 +233,36 @@ class StaffAuthenticationTests(unittest.TestCase):
         with self.client.session_transaction() as browser_session:
             self.assertNotIn('pending_staff_user_id', browser_session)
             self.assertNotIn('_user_id', browser_session)
+
+    def test_only_admin_approval_activates_pending_staff(self):
+        admin = User(
+            username='root', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', account_status='active'
+        )
+        pending = User(
+            username='waiting', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Faculty', account_status='pending'
+        )
+        db.session.add_all([admin, pending])
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{admin.id}'
+            browser_session['_fresh'] = True
+            browser_session['_csrf_token'] = 'approval-token'
+
+        response = self.client.post(
+            f'/admin/users/approve/{pending.id}', data={'csrf_token': 'approval-token'}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(db.session.get(User, pending.id).account_status, 'active')
+
+    def test_public_registration_cannot_create_an_admin(self):
+        csrf_token = self._csrf('/register')
+        payload = self._register_payload('unapproved_admin', 'photo_upload', csrf_token)
+        payload['designation'] = 'Super Admin'
+        response = self.client.post('/register', data=payload, content_type='multipart/form-data')
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(User.query.filter_by(username='unapproved_admin').first())
 
     def test_faculty_cannot_access_another_department_student(self):
         faculty = User(
@@ -182,13 +282,34 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.assertEqual(listing.status_code, 200)
         self.assertIn(b'Eng Student', listing.data)
         self.assertNotIn(b'Science Student', listing.data)
+        admin_listing = self.client.get('/admin/students')
+        self.assertEqual(admin_listing.status_code, 200)
+        self.assertIn(b'Eng Student', admin_listing.data)
+        self.assertNotIn(b'Science Student', admin_listing.data)
         denied = self.client.get(f'/staff/students/edit/{science_student.id}')
         self.assertEqual(denied.status_code, 403)
+        photo_denied = self.client.get(f'/photo/student/{science_student.id}')
+        self.assertEqual(photo_denied.status_code, 403)
         deleted = self.client.post(
             f'/staff/students/delete/{science_student.id}', data={'csrf_token': 'test-token'}
         )
         self.assertEqual(deleted.status_code, 403)
         self.assertIsNotNone(db.session.get(Student, science_student.id))
+
+    def test_faculty_cannot_access_admin_urls_or_analytics(self):
+        faculty = User(
+            username='faculty', password_hash=generate_password_hash('unused'),
+            role='Faculty', department='Engineering', account_status='active'
+        )
+        db.session.add(faculty)
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{faculty.id}'
+            browser_session['_fresh'] = True
+
+        self.assertEqual(self.client.get('/admin/dashboard').status_code, 403)
+        self.assertEqual(self.client.get('/admin/users').status_code, 403)
+        self.assertEqual(self.client.get('/analytics/dashboard').status_code, 403)
 
 
 if __name__ == '__main__':

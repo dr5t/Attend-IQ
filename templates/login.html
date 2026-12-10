@@ -54,6 +54,16 @@
     let authTimer;
     let authBusy = false;
 
+    function stopAuthCamera() {
+        window.clearInterval(authTimer);
+        authTimer = null;
+        if (authStream) authStream.getTracks().forEach(track => track.stop());
+        authStream = null;
+        authVideo.srcObject = null;
+    }
+
+    window.addEventListener('beforeunload', stopAuthCamera);
+
     startAuthCamera.addEventListener('click', async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             authStatus.textContent = 'Camera access requires a modern browser on localhost or HTTPS.';
@@ -89,12 +99,10 @@
             const result = await response.json();
             authStatus.textContent = result.message || 'Verifying face...';
             if (result.status === 'success') {
-                window.clearInterval(authTimer);
-                authStream.getTracks().forEach(track => track.stop());
+                stopAuthCamera();
                 window.location.assign(result.redirect);
             } else if (response.status === 401 && result.status === 'error') {
-                window.clearInterval(authTimer);
-                authStream.getTracks().forEach(track => track.stop());
+                stopAuthCamera();
                 startAuthCamera.disabled = false;
             }
         } catch (error) {

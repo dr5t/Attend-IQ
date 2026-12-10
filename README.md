@@ -186,7 +186,7 @@ Before enabling registration on an existing database, stop the app and run these
 .\.venv\Scripts\python.exe migrate_encryption.py
 ```
 
-The first command adds registration metadata and account approval fields to the configured SQLite database. The second encrypts existing file-based face encodings. These migrations are safe to run again. No additional Python packages are needed beyond `requirements.txt`.
+The first command adds registration metadata and account approval fields to the configured SQLite database. It refuses to create or alter an empty database. If the configured database has not been initialized yet, run `python migrate_db.py` (or start `python app.py` once) first. Confirm `DATABASE_URL` points to the database containing your current users; this repository may also have an older database under `instance/`, which is not selected unless configured. The second command encrypts existing file-based face encodings. These migrations are safe to run again. Install dependencies with `pip install -r requirements.txt` (`Pillow` is now a direct dependency for safe image validation).
 
 Run the app with `.\.venv\Scripts\python.exe app.py`, then open `http://127.0.0.1:5001/register` or `http://localhost:5001/register` in a current browser and allow camera access. Browser camera APIs require localhost or HTTPS; plain HTTP on a LAN address and `file://` pages are not supported. Set `SESSION_COOKIE_SECURE=1` when deploying behind HTTPS.
 

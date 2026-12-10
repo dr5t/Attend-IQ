@@ -111,7 +111,20 @@
         statusBox.dataset.state = state || '';
     }
 
+    function stopCamera() {
+        window.clearInterval(detectionTimer);
+        detectionTimer = null;
+        if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+        video.srcObject = null;
+        cameraFrame.hidden = true;
+        faceBox.hidden = true;
+        document.getElementById('captureFace').disabled = true;
+        document.getElementById('startCamera').disabled = false;
+    }
+
     function setMethod(method) {
+        if (method === 'photo_upload') stopCamera();
         methodInput.value = method;
         document.getElementById('uploadCard').classList.toggle('selected', method === 'photo_upload');
         document.getElementById('cameraCard').classList.toggle('selected', method === 'live_camera');
@@ -170,6 +183,7 @@
     });
 
     document.getElementById('startCamera').addEventListener('click', async () => {
+        if (cameraStream) return;
         document.querySelector('input[name="method_choice"][value="live_camera"]').checked = true;
         setMethod('live_camera');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -177,6 +191,7 @@
             return;
         }
         try {
+            document.getElementById('startCamera').disabled = true;
             cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
             video.srcObject = cameraStream;
             cameraFrame.hidden = false;
@@ -192,6 +207,7 @@
                 if (frame) checkFace(frame);
             }, 1200);
         } catch (error) {
+            document.getElementById('startCamera').disabled = false;
             setStatus('Camera permission was denied or no camera is available.', 'error');
         }
     });
@@ -212,11 +228,7 @@
         transfer.items.add(captured);
         photoInput.files = transfer.files;
         methodInput.value = 'live_camera';
-        clearInterval(detectionTimer);
-        if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
-        video.srcObject = null;
-        cameraFrame.hidden = true;
-        document.getElementById('captureFace').disabled = true;
+        stopCamera();
         document.getElementById('retakeFace').hidden = false;
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = URL.createObjectURL(captured);
@@ -251,5 +263,7 @@
             submitButton.textContent = 'Submitting...';
         }
     });
+
+    window.addEventListener('beforeunload', stopCamera);
 </script>
 {% endblock %}

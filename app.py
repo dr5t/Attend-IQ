@@ -40,9 +40,9 @@ def create_app():
     @login_manager.user_loader
     def load_user(user_id):
         if user_id.startswith('u_'):
-            return User.query.get(int(user_id.split('_')[1]))
+            return db.session.get(User, int(user_id.split('_')[1]))
         elif user_id.startswith('s_'):
-            return Student.query.get(int(user_id.split('_')[1]))
+            return db.session.get(Student, int(user_id.split('_')[1]))
         return None
     from routes import auth_bp, admin_bp, staff_bp, video_bp, student_bp, smart_login_bp, analytics_bp
 
