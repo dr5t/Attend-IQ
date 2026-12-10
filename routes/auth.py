@@ -379,8 +379,8 @@ def register_staff():
             flash('One or more fields exceed the allowed length.')
         elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
             flash('Enter a valid official email address.')
-        elif len(password) < 12:
-            flash('Password must contain at least 12 characters.')
+        elif len(password) < 8:
+            flash('Password must contain at least 8 characters.')
         elif password != confirm_password:
             flash('Passwords do not match.')
         elif request.form.get('biometric_consent') != 'on':

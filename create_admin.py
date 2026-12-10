@@ -19,8 +19,8 @@ with app.app_context():
     if not password:
         password = getpass.getpass('Admin password: ')
 
-    if not username or len(password) < 12:
-        raise ValueError('Admin username and a password of at least 12 characters are required.')
+    if not username or len(password) < 8:
+        raise ValueError('Admin username and a password of at least 8 characters are required.')
 
     admin = User.query.filter_by(username=username).first()
     if admin and admin.role not in ('Super Admin', 'IT Admin', 'Department Admin', 'Admin', 'admin'):

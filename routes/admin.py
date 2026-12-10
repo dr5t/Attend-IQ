@@ -313,8 +313,8 @@ def add_user():
         return "Invalid role", 400
     if role in elevated_roles and current_user.role != 'Super Admin':
         return "Only a Super Admin can create administrator accounts", 403
-    if len(password) < 12:
-        flash('Password must contain at least 12 characters.')
+    if len(password) < 8:
+        flash('Password must contain at least 8 characters.')
         return redirect(url_for('admin.manage_users'))
     full_name = request.form.get('full_name', '').strip()
     email = request.form.get('email', '').strip().lower()
@@ -415,8 +415,8 @@ def edit_user(user_id):
             return "Invalid role", 400
         if (user.role in elevated_roles or role in elevated_roles) and current_user.role != 'Super Admin':
             return "Only a Super Admin can assign administrator roles", 403
-        if password and len(password) < 12:
-            flash('Password must contain at least 12 characters.')
+        if password and len(password) < 8:
+            flash('Password must contain at least 8 characters.')
             return redirect(url_for('admin.edit_user', user_id=user.id))
         existing_user = User.query.filter_by(username=username).first()
         if existing_user and existing_user.id != user.id:
