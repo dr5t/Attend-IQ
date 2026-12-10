@@ -108,6 +108,8 @@ def login():
                 session['staff_face_liveness'] = 'await_close'
                 session['staff_face_attempts'] = 0
                 pending_user_id = user.id
+                if user.account_status == 'approved':
+                    flash('Your registration has been approved. Complete live face verification to sign in.')
 
     role_type = request.args.get('role', 'Staff').capitalize()
     if pending_user_id:

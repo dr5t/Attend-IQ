@@ -1,4 +1,5 @@
 import io
+import os
 import unittest
 import uuid
 from unittest.mock import patch
@@ -17,8 +18,9 @@ from utils.face_handler import decrypt_face_embedding
 class StaffAuthenticationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = create_app()
-        cls.app.config.update(TESTING=True, SQLALCHEMY_DATABASE_URI='sqlite://')
+        with patch.dict(os.environ, {'DATABASE_URL': 'sqlite://'}):
+            cls.app = create_app()
+        cls.app.config.update(TESTING=True)
 
     def setUp(self):
         self.app_context = self.app.app_context()
@@ -43,6 +45,9 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.client.get(route)
         with self.client.session_transaction() as browser_session:
             return browser_session['_csrf_token']
+
+    def test_test_app_uses_in_memory_database(self):
+        self.assertEqual(str(db.engine.url), 'sqlite://')
 
     def _create_request(self, username='waiting', role='Faculty', department='Engineering', status='pending', account_status=None, face_embedding=b'encrypted-reference'):
         user = User(
@@ -480,6 +485,41 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.assertEqual(registration_request.status, 'needs_correction')
         self.assertEqual(registration_request.reviewed_by_admin_id, admin.id)
         self.assertTrue(AuditLog.query.filter_by(action='Staff registration correction requested').first())
+
+    def test_admin_can_suspend_and_reactivate_approved_staff(self):
+        admin = User(
+            username='root', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', account_status='active'
+        )
+        applicant, registration_request = self._create_request(status='approved', account_status='approved')
+        db.session.add(admin)
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{admin.id}'
+            browser_session['_fresh'] = True
+            browser_session['_csrf_token'] = 'lifecycle-token'
+
+        suspended = self.client.post(
+            f'/admin/staff-requests/{registration_request.id}/suspend',
+            data={'csrf_token': 'lifecycle-token', 'reason': 'Leave of absence.'}
+        )
+        self.assertEqual(suspended.status_code, 302)
+        db.session.refresh(applicant)
+        db.session.refresh(registration_request)
+        self.assertEqual(applicant.account_status, 'suspended')
+        self.assertEqual(registration_request.status, 'suspended')
+        self.assertTrue(AuditLog.query.filter_by(action='Staff account suspended').first())
+
+        reactivated = self.client.post(
+            f'/admin/staff-requests/{registration_request.id}/reactivate',
+            data={'csrf_token': 'lifecycle-token', 'reason': 'Returned to duty.'}
+        )
+        self.assertEqual(reactivated.status_code, 302)
+        db.session.refresh(applicant)
+        db.session.refresh(registration_request)
+        self.assertEqual(applicant.account_status, 'approved')
+        self.assertEqual(registration_request.status, 'approved')
+        self.assertTrue(AuditLog.query.filter_by(action='Staff account reactivated').first())
 
     def test_faculty_cannot_review_staff_requests(self):
         faculty = User(

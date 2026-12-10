@@ -20,10 +20,11 @@
         <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'approved' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='approved', q=search) }}"><span>Approved Staff</span><strong>{{ counts.approved }}</strong></a></div>
         <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'rejected' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='rejected', q=search) }}"><span>Rejected Requests</span><strong>{{ counts.rejected }}</strong></a></div>
         <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'needs_correction' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='needs_correction', q=search) }}"><span>Needs Correction</span><strong>{{ counts.needs_correction }}</strong></a></div>
+        <div class="col-6 col-lg-3"><a class="request-stat {{ 'active' if status_filter == 'suspended' else '' }}" href="{{ url_for('admin.staff_registration_requests', status='suspended', q=search) }}"><span>Suspended Staff</span><strong>{{ counts.suspended }}</strong></a></div>
     </div>
 
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        {% for status, label in [('pending', 'Pending Requests'), ('approved', 'Approved Staff'), ('rejected', 'Rejected Requests'), ('needs_correction', 'Needs Correction'), ('all', 'All Requests')] %}
+        {% for status, label in [('pending', 'Pending Requests'), ('approved', 'Approved Staff'), ('rejected', 'Rejected Requests'), ('needs_correction', 'Needs Correction'), ('suspended', 'Suspended Staff'), ('all', 'All Requests')] %}
         <a class="btn btn-sm {{ 'btn-info text-dark' if status_filter == status else 'btn-outline-secondary' }}" href="{{ url_for('admin.staff_registration_requests', status=status, q=search) }}">{{ label }}</a>
         {% endfor %}
     </div>
@@ -68,6 +69,21 @@
                                 <button class="btn btn-sm btn-danger" type="submit">Confirm rejection</button>
                             </form>
                         </details>
+                        {% endif %}
+                        {% if item.status == 'approved' %}
+                        <details class="request-action-popover"><summary class="btn btn-sm btn-outline-warning" title="Suspend staff account"><i class="bi bi-pause-circle"></i></summary>
+                            <form method="POST" action="{{ url_for('admin.suspend_staff_account', request_id=item.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <label class="form-label small" for="suspend-reason-{{ item.id }}">Reason (optional)</label>
+                                <textarea class="form-control form-control-sm mb-2" id="suspend-reason-{{ item.id }}" name="reason" maxlength="2000"></textarea>
+                                <button class="btn btn-sm btn-warning" type="submit">Suspend account</button>
+                            </form>
+                        </details>
+                        {% elif item.status == 'suspended' %}
+                        <form class="d-inline" method="POST" action="{{ url_for('admin.reactivate_staff_account', request_id=item.id) }}" onsubmit="return confirm('Reactivate this staff account?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button class="btn btn-sm btn-outline-success" type="submit" title="Reactivate"><i class="bi bi-play-circle"></i></button>
+                        </form>
                         {% endif %}
                     </td>
                 </tr>

@@ -107,7 +107,7 @@ def staff_registration_requests():
     if not _can_review_staff_requests():
         return 'Access Denied', 403
     status_filter = request.args.get('status', 'pending')
-    if status_filter not in ('pending', 'approved', 'rejected', 'needs_correction', 'all'):
+    if status_filter not in ('pending', 'approved', 'rejected', 'needs_correction', 'suspended', 'all'):
         status_filter = 'pending'
     search = request.args.get('q', '').strip()[:100]
     query = StaffRegistrationRequest.query.join(User, StaffRegistrationRequest.user_id == User.id)
@@ -127,7 +127,7 @@ def staff_registration_requests():
         counts_query = counts_query.filter(User.department == current_user.department) if current_user.department else counts_query.filter(User.id == -1)
     counts = {
         status: counts_query.filter(StaffRegistrationRequest.status == status).count()
-        for status in ('pending', 'approved', 'rejected', 'needs_correction')
+        for status in ('pending', 'approved', 'rejected', 'needs_correction', 'suspended')
     }
     return render_template(
         'admin/staff_requests.html', requests=requests_list, counts=counts,
@@ -157,7 +157,7 @@ def approve_staff_registration_request(request_id):
         return 'Cannot approve your own registration request', 403
     if registration_request.status != 'pending' or applicant.account_status != 'pending':
         return 'Request is not pending', 409
-    if applicant.role not in ('Faculty', 'Department Staff') or not applicant.full_name or not applicant.email or not applicant.employee_id or not applicant.department:
+    if applicant.designation not in ('Faculty', 'Department Staff') or not applicant.full_name or not applicant.email or not applicant.employee_id or not applicant.department:
         return 'Registration details are incomplete or invalid', 400
     try:
         if load_user_face_embedding(applicant) is None:
@@ -166,6 +166,7 @@ def approve_staff_registration_request(request_id):
         return 'Registered face could not be verified', 400
 
     try:
+        applicant.role = applicant.designation
         applicant.account_status = 'approved'
         registration_request.status = 'approved'
         registration_request.reviewed_by_admin_id = current_user.id
@@ -239,6 +240,60 @@ def request_staff_registration_correction(request_id):
         return 'Correction request could not be saved', 500
     flash('Correction requested. The applicant will see this message after entering their password.')
     return redirect(url_for('admin.staff_registration_requests', status='needs_correction'))
+
+
+@admin_bp.route('/staff-requests/<int:request_id>/suspend', methods=['POST'])
+@login_required
+def suspend_staff_account(request_id):
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
+    registration_request = _registration_request_or_404(request_id)
+    applicant = registration_request.user
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    if applicant.id == current_user.id:
+        return 'Cannot suspend your own account', 403
+    if registration_request.status != 'approved' or applicant.account_status != 'approved':
+        return 'Only approved staff can be suspended', 409
+    try:
+        applicant.account_status = 'suspended'
+        registration_request.status = 'suspended'
+        registration_request.reviewed_by_admin_id = current_user.id
+        registration_request.reviewed_at = datetime.utcnow()
+        _registration_audit('Staff account suspended', registration_request, request.form.get('reason', '').strip())
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return 'Suspension could not be saved', 500
+    flash('Staff account suspended.')
+    return redirect(url_for('admin.staff_registration_requests', status='suspended'))
+
+
+@admin_bp.route('/staff-requests/<int:request_id>/reactivate', methods=['POST'])
+@login_required
+def reactivate_staff_account(request_id):
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
+    registration_request = _registration_request_or_404(request_id)
+    applicant = registration_request.user
+    if not _can_review_request(registration_request):
+        return 'Access Denied', 403
+    if applicant.id == current_user.id:
+        return 'Cannot reactivate your own account', 403
+    if registration_request.status != 'suspended' or applicant.account_status != 'suspended':
+        return 'Only suspended staff can be reactivated', 409
+    try:
+        applicant.account_status = 'approved'
+        registration_request.status = 'approved'
+        registration_request.reviewed_by_admin_id = current_user.id
+        registration_request.reviewed_at = datetime.utcnow()
+        _registration_audit('Staff account reactivated', registration_request, request.form.get('reason', '').strip())
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return 'Reactivation could not be saved', 500
+    flash('Staff account reactivated.')
+    return redirect(url_for('admin.staff_registration_requests', status='approved'))
 
 
 @admin_bp.route('/users/add', methods=['POST'])
