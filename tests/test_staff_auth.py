@@ -1,5 +1,6 @@
 import io
 import os
+import stat
 
 os.environ.setdefault('ENCRYPTION_KEY', 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=')
 os.environ.setdefault('SECRET_KEY', 'unit-test-only-secret-key')
@@ -305,6 +306,24 @@ class StaffAuthenticationTests(unittest.TestCase):
         encoding, issue, _, _ = assess_frame(np.zeros((120, 120, 3), dtype=np.uint8))
         self.assertIsNone(encoding)
         self.assertIn('lighting', issue.lower())
+
+    def test_provisioning_log_never_records_a_password(self):
+        import inspect
+        import tempfile
+        from utils import credentials_logger
+
+        self.assertEqual(
+            list(inspect.signature(credentials_logger.log_new_credentials).parameters),
+            ['name', 'uid', 'role']
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            target = os.path.join(folder, 'provisioning.log')
+            with patch.object(credentials_logger, '_path', return_value=target):
+                credentials_logger.log_new_credentials('Faculty One', 'EMP-1', 'Faculty')
+            with open(target) as handle:
+                content = handle.read()
+            self.assertIn('EMP-1', content)
+            self.assertEqual(stat.S_IMODE(os.stat(target).st_mode), 0o600)
 
     def test_incorrect_face_does_not_authenticate(self):
         user = User(

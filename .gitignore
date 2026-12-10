@@ -1,5 +1,9 @@
 # ===== SECRETS & CREDENTIALS =====
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 Uid and passwords.csh
 *.csh
 

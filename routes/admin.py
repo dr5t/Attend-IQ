@@ -594,7 +594,7 @@ def add_student():
         db.session.commit()  # Fixed missing commit
         
         # Log credentials to file
-        log_new_credentials(name.strip(), erp_id.strip(), password.strip(), 'Student')
+        log_new_credentials(name.strip(), erp_id.strip(), 'Student')
         
         try:
             from routes.smart_login import refresh_face_cache
@@ -694,7 +694,7 @@ def bulk_add_students():
                 success_count += 1
                 
                 # Log credentials to file (default password is ERP ID in bulk add)
-                log_new_credentials(name, erp_id, erp_id, 'Student')
+                log_new_credentials(name, erp_id, 'Student')
         process_directory(temp_dir)
         db.session.commit()
     if success_count > 0:
