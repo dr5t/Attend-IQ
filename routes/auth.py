@@ -92,7 +92,7 @@ def login():
             registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
             reason = registration_request.rejection_reason if registration_request else None
             flash(f'Your staff registration was rejected. {reason or "Contact an administrator for details."}')
-        elif user.account_status != 'active':
+        elif user.account_status not in ('active', 'approved'):
             flash('This account is not approved or has been disabled.')
         elif not user.face_embedding and not user.face_encoding_path:
             flash('No face is registered for this account. Contact an authorized administrator.')
@@ -112,7 +112,7 @@ def login():
     role_type = request.args.get('role', 'Staff').capitalize()
     if pending_user_id:
         pending_user = db.session.get(User, pending_user_id)
-        if not pending_user or pending_user.account_status != 'active':
+        if not pending_user or pending_user.account_status not in ('active', 'approved'):
             session.pop('pending_staff_user_id', None)
             session.pop('staff_face_liveness', None)
             pending_user_id = None
@@ -320,7 +320,7 @@ def verify_staff_face():
         return jsonify(status='error', message='Camera frame is too large.'), 413
     user_id = session.get('pending_staff_user_id')
     user = db.session.get(User, user_id) if user_id else None
-    if not user or user.account_status != 'active':
+    if not user or user.account_status not in ('active', 'approved'):
         return jsonify(status='error', message='Sign in with your password first.'), 401
     photo = request.files.get('photo')
     if not photo:

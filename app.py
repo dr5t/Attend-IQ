@@ -28,7 +28,7 @@ def create_app():
 
     @app.before_request
     def reject_inactive_accounts():
-        if current_user.is_authenticated and hasattr(current_user, 'account_status') and current_user.account_status != 'active':
+        if current_user.is_authenticated and hasattr(current_user, 'account_status') and current_user.account_status not in ('active', 'approved'):
             logout_user()
             session.clear()
 

@@ -53,7 +53,7 @@ def refresh_face_cache():
                         print(f"Error loading face for Student {student.name}: {e}")
 
             users = User.query.filter(
-                User.account_status == 'active',
+                User.account_status.in_(('active', 'approved')),
                 db.or_(User.face_encoding_path.isnot(None), User.face_embedding.isnot(None))
             ).all()
             for user in users:

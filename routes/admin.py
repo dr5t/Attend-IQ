@@ -166,7 +166,7 @@ def approve_staff_registration_request(request_id):
         return 'Registered face could not be verified', 400
 
     try:
-        applicant.account_status = 'active'
+        applicant.account_status = 'approved'
         registration_request.status = 'approved'
         registration_request.reviewed_by_admin_id = current_user.id
         registration_request.reviewed_at = datetime.utcnow()

@@ -189,6 +189,28 @@ class StaffAuthenticationTests(unittest.TestCase):
             self.assertNotIn('_user_id', browser_session)
         self.assertIn(self.client.get('/staff/dashboard').status_code, (302, 401))
 
+    def test_approved_staff_still_requires_face_verification(self):
+        user = User(
+            username='approved-faculty',
+            password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Faculty', department='Engineering', face_embedding=b'encrypted-reference',
+            account_status='approved'
+        )
+        db.session.add(user)
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        with patch('routes.auth.load_user_face_embedding', return_value=np.zeros(128)):
+            response = self.client.post('/login', data={
+                'csrf_token': csrf_token,
+                'username': 'approved-faculty',
+                'password': 'Long-test-password-2026',
+            })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'Face Verification', response.data)
+        with self.client.session_transaction() as browser_session:
+            self.assertEqual(browser_session.get('pending_staff_user_id'), user.id)
+            self.assertNotIn('_user_id', browser_session)
+
     def test_face_only_login_is_rejected(self):
         response = self.client.post('/face_login', data={'face_image': (io.BytesIO(b'image'), 'face.jpg')})
         self.assertEqual(response.status_code, 403)
@@ -385,7 +407,7 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         db.session.refresh(pending)
         db.session.refresh(registration_request)
-        self.assertEqual(pending.account_status, 'active')
+        self.assertEqual(pending.account_status, 'approved')
         self.assertEqual(registration_request.status, 'approved')
         self.assertEqual(registration_request.reviewed_by_admin_id, admin.id)
         self.assertIsNotNone(registration_request.reviewed_at)
@@ -407,6 +429,57 @@ class StaffAuthenticationTests(unittest.TestCase):
             )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(db.session.get(User, admin.id).account_status, 'active')
+
+    def test_admin_rejection_is_transactional_audited_and_blocks_user(self):
+        admin = User(
+            username='root', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', account_status='active'
+        )
+        applicant, registration_request = self._create_request()
+        db.session.add(admin)
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{admin.id}'
+            browser_session['_fresh'] = True
+            browser_session['_csrf_token'] = 'reject-token'
+
+        response = self.client.post(
+            f'/admin/staff-requests/{registration_request.id}/reject',
+            data={'csrf_token': 'reject-token', 'reason': 'Official email could not be verified.'}
+        )
+        self.assertEqual(response.status_code, 302)
+        db.session.refresh(applicant)
+        db.session.refresh(registration_request)
+        self.assertEqual(applicant.account_status, 'rejected')
+        self.assertEqual(registration_request.status, 'rejected')
+        self.assertEqual(registration_request.rejection_reason, 'Official email could not be verified.')
+        self.assertEqual(registration_request.reviewed_by_admin_id, admin.id)
+        self.assertTrue(AuditLog.query.filter_by(action='Staff registration rejected').first())
+
+    def test_admin_correction_action_requires_message_and_sets_blocked_state(self):
+        admin = User(
+            username='root', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', account_status='active'
+        )
+        applicant, registration_request = self._create_request()
+        db.session.add(admin)
+        db.session.commit()
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{admin.id}'
+            browser_session['_fresh'] = True
+            browser_session['_csrf_token'] = 'correction-token'
+
+        response = self.client.post(
+            f'/admin/staff-requests/{registration_request.id}/correction',
+            data={'csrf_token': 'correction-token', 'message': 'Please use your official department email.'}
+        )
+        self.assertEqual(response.status_code, 302)
+        db.session.refresh(applicant)
+        db.session.refresh(registration_request)
+        self.assertEqual(applicant.account_status, 'needs_correction')
+        self.assertEqual(registration_request.status, 'needs_correction')
+        self.assertEqual(registration_request.reviewed_by_admin_id, admin.id)
+        self.assertTrue(AuditLog.query.filter_by(action='Staff registration correction requested').first())
 
     def test_faculty_cannot_review_staff_requests(self):
         faculty = User(
@@ -526,7 +599,7 @@ class StaffAuthenticationTests(unittest.TestCase):
                 f'/admin/staff-requests/{same_department_request.id}/approve', data={'csrf_token': 'department-token'}
             )
         self.assertEqual(approved.status_code, 302)
-        self.assertEqual(db.session.get(User, in_department.id).account_status, 'active')
+        self.assertEqual(db.session.get(User, in_department.id).account_status, 'approved')
         self.assertEqual(db.session.get(User, out_department.id).account_status, 'pending')
 
     def test_public_registration_cannot_create_an_admin(self):
