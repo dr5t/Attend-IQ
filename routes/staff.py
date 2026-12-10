@@ -1,12 +1,38 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session, abort
 from flask_login import login_required, current_user
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash
 import os
+import hmac
 from models import db, Student
 from utils.logger import log_to_db
 
 staff_bp = Blueprint('staff', __name__)
+
+
+def _is_department_scoped():
+    return current_user.role in ('Faculty', 'Department Staff', 'Department Admin')
+
+
+def _students_for_user():
+    query = Student.query
+    if _is_department_scoped():
+        if not current_user.department:
+            return query.filter(Student.id == -1)
+        return query.filter(Student.department == current_user.department)
+    return query
+
+
+def _can_access_student(student):
+    return not _is_department_scoped() or (
+        current_user.department and student.department == current_user.department
+    )
+
+
+def _csrf_valid():
+    expected = session.get('_csrf_token', '')
+    supplied = request.form.get('csrf_token', '')
+    return bool(expected and supplied and hmac.compare_digest(expected, supplied))
 
 @staff_bp.route('/dashboard')
 @login_required
@@ -20,7 +46,7 @@ def dashboard():
 def manage_students():
     if not current_user.has_permission('view_students'):
         return "Access Denied", 403
-    students = Student.query.all()
+    students = _students_for_user().all()
     return render_template('staff/students.html', students=students)
 
 @staff_bp.route('/students/add', methods=['POST'])
@@ -28,6 +54,8 @@ def manage_students():
 def add_student():
     if not current_user.has_permission('view_students'):
         return "Access Denied", 403
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
     
     name = request.form.get('name')
     email = request.form.get('email')
@@ -58,7 +86,7 @@ def add_student():
             erp_id=erp_id,
             password_hash=generate_password_hash(password),
             face_encoding_path=photo_path,
-            department=request.form.get('department'),
+            department=current_user.department if _is_department_scoped() else request.form.get('department'),
             parent_name=request.form.get('parent_name'),
             mobile_number=request.form.get('mobile_number'),
             address=request.form.get('address')
@@ -75,8 +103,14 @@ def add_student():
 def delete_student(student_id):
     if not current_user.has_permission('view_students'):
         return "Access Denied", 403
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
     
-    student = Student.query.get(student_id)
+    student = db.session.get(Student, student_id)
+    if not student:
+        abort(404)
+    if not _can_access_student(student):
+        return "Access Denied", 403
     if student:
         if student.face_encoding_path and os.path.exists(student.face_encoding_path):
             try:
@@ -95,9 +129,15 @@ def edit_student(student_id):
     if not current_user.has_permission('view_students'):
         return "Access Denied", 403
         
-    student = Student.query.get_or_404(student_id)
+    student = db.session.get(Student, student_id)
+    if not student:
+        abort(404)
+    if not _can_access_student(student):
+        return "Access Denied", 403
     
     if request.method == 'POST':
+        if not _csrf_valid():
+            abort(400, description='Invalid CSRF token')
         student.name = request.form.get('name')
         student.email = request.form.get('email')
         
@@ -129,16 +169,26 @@ def manage_leaves():
     if not current_user.has_permission('manage_leaves'):
         return "Access Denied", 403
     
-    leaves = Leave.query.order_by(Leave.id.desc()).all()
+    query = Leave.query.join(Student)
+    if _is_department_scoped():
+        if not current_user.department:
+            query = query.filter(Student.id == -1)
+        else:
+            query = query.filter(Student.department == current_user.department)
+    leaves = query.order_by(Leave.id.desc()).all()
     return render_template('staff/leaves.html', leaves=leaves)
 
-@staff_bp.route('/leaves/update/<int:leave_id>/<string:status>')
+@staff_bp.route('/leaves/update/<int:leave_id>/<string:status>', methods=['POST'])
 @login_required
 def update_leave_status(leave_id, status):
     if not current_user.has_permission('manage_leaves'):
         return "Access Denied", 403
         
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
     leave = Leave.query.get_or_404(leave_id)
+    if not _can_access_student(leave.student):
+        return "Access Denied", 403
     if status in ['Approved', 'Rejected']:
         leave.status = status
         db.session.commit()
@@ -152,9 +202,13 @@ def update_leave_status(leave_id, status):
 def revoke_leave(leave_id):
     if not current_user.has_permission('manage_leaves'):
         return "Access Denied", 403
+    if not _csrf_valid():
+        abort(400, description='Invalid CSRF token')
         
     reason = request.form.get('revocation_reason')
     leave = Leave.query.get_or_404(leave_id)
+    if not _can_access_student(leave.student):
+        return "Access Denied", 403
     
     if leave.status == 'Approved':
         leave.status = 'Revoked'
@@ -177,6 +231,8 @@ def revoke_leave(leave_id):
 @login_required
 def view_logs():
     if not current_user.has_permission('view_logs'):
+        return "Access Denied", 403
+    if current_user.role not in ('Super Admin', 'IT Admin'):
         return "Access Denied", 403
     
     from models import AccessLog, AuditLog

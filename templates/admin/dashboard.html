@@ -33,6 +33,21 @@
         </div>
     </div>
 
+    {% if current_user.role == 'Super Admin' or current_user.has_permission('manage_staff_requests') %}
+    <div class="col-md-3 mb-4">
+        <div class="glass-card module-card module-info text-center h-100 position-relative overflow-hidden border border-info">
+            <div class="position-absolute top-0 start-0 w-100 h-100" style="background: linear-gradient(135deg, #0dcaf0, #198754); opacity: .1; z-index: 0;"></div>
+            <div style="position: relative; z-index: 1;">
+                <h3 class="module-title text-info neon-text">Staff Registration Requests</h3>
+                <p class="module-desc text-white-50">Review pending faculty and department staff.</p>
+                <a href="{{ url_for('admin.staff_registration_requests', status='pending') }}" class="btn btn-outline-info w-100 fw-bold mt-3">
+                    Review <span class="badge text-bg-warning ms-1">{{ pending_request_count }}</span>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     <div class="col-md-3 mb-4">
         <div class="glass-card module-card module-teal text-center h-100 position-relative overflow-hidden">
             <div class="position-absolute top-0 start-0 w-100 h-100"
@@ -109,8 +124,10 @@
             <div style="position: relative; z-index: 1;">
                 <h3 class="module-title text-warning neon-text">Analytics</h3>
                 <p class="module-desc text-white-50">Charts & Export Data.</p>
+                {% if current_user.role in ['Super Admin', 'IT Admin'] %}
                 <a href="{{ url_for('analytics.dashboard') }}" class="btn btn-outline-warning w-100 fw-bold mt-3">View
                     Analytics</a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -122,8 +139,10 @@
             <div style="position: relative; z-index: 1;">
                 <h3 class="module-title text-danger neon-text">Intruders</h3>
                 <p class="module-desc text-white-50">View detected unknown faces.</p>
+                {% if current_user.role in ['Super Admin', 'IT Admin'] %}
                 <a href="{{ url_for('admin.intruders') }}" class="btn btn-outline-danger w-100 fw-bold mt-3">View
                     Alerts</a>
+                {% endif %}
             </div>
         </div>
     </div>

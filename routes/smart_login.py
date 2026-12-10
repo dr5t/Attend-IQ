@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, url_for, session
-from flask_login import login_user
+from flask_login import login_user, login_required, current_user
 from models import User, Student, db, LocationSettings, DepartmentRule, GeofenceZone, FaceAccuracyLog, Notification
 from config import TOLERANCE, HIGH_CONFIDENCE_THRESHOLD
 from utils.access_control import is_access_allowed, get_active_class
@@ -52,23 +52,18 @@ def refresh_face_cache():
                     except Exception as e:
                         print(f"Error loading face for Student {student.name}: {e}")
 
-            users = User.query.filter(User.face_encoding_path.isnot(None)).all()
+            users = User.query.filter(
+                User.account_status.in_(('active', 'approved')),
+                db.or_(User.face_encoding_path.isnot(None), User.face_embedding.isnot(None))
+            ).all()
             for user in users:
-                if user.face_encoding_path and os.path.exists(user.face_encoding_path):
-                    try:
-                        path_lower = user.face_encoding_path.lower()
-                        if path_lower.endswith('.pkl'):
-                            import pickle
-                            with open(user.face_encoding_path, 'rb') as f:
-                                encs = [pickle.load(f)]
-                        else:
-                            img = face_recognition.load_image_file(user.face_encoding_path)
-                            encs = face_recognition.face_encodings(img)
-                            
-                        if encs:
-                            temp_cache[f"u_{user.id}"] = encs[0]
-                    except Exception as e:
-                        print(f"Error loading face for User {user.username}: {e}")
+                try:
+                    from utils.face_handler import load_user_face_embedding
+                    encoding = load_user_face_embedding(user)
+                    if encoding is not None:
+                        temp_cache[f"u_{user.id}"] = encoding
+                except Exception as e:
+                    print(f"Error loading face for User {user.username}: {e}")
 
             directory_faces = load_directory_faces()
             for role, faces in directory_faces.items():
@@ -223,6 +218,8 @@ def global_face_login():
             session.pop('alert_sent', None)
             
             matched_id = known_ids[best_match_index]
+            if matched_id.startswith('u_') or matched_id.startswith('file:admin:') or matched_id.startswith('file:staff:'):
+                return {'status': 'fail', 'message': 'Staff sign-in requires username, password, and live face verification.'}
             matched_distance = float(face_distances[best_match_index])
             brightness = np.mean(unknown_image)
             lighting = "Normal"
@@ -354,15 +351,7 @@ def global_face_login():
             session.pop('blink_count', None)
             
             if matched_id.startswith('u_'):
-                user = User.query.get(int(matched_id.split('_')[1]))
-                if user:
-                    loc_valid, loc_msg = validate_location(user.role, getattr(user, 'department', None))
-                    if not loc_valid: return {'status': 'fail', 'message': f'Location constraint failed: {loc_msg}'}
-                    
-                    log_to_db(user.username, user.role, 'Authorized', entry_type=session.get('current_entry_type', 'IN'))
-                    login_user(user)
-                    dest = url_for('admin.dashboard') if user.role in ['Super Admin', 'IT Admin', 'Department Admin'] else url_for('staff.dashboard')
-                    return {'status': 'success', 'redirect': dest}
+                return {'status': 'fail', 'message': 'Staff sign-in requires username, password, and live face verification.'}
 
             elif matched_id.startswith('s_'):
                 student = Student.query.get(int(matched_id.split('_')[1]))
@@ -426,12 +415,7 @@ def global_face_login():
                                   room=active_class.room if active_class else None)
                         return {'status': 'success', 'redirect': url_for('student.dashboard')}
                  elif role in ['staff', 'admin']:
-                     u = User.query.filter_by(username=name).first()
-                     if u: 
-                        login_user(u)
-                        log_to_db(u.username, u.role, 'Authorized (File)', entry_type=session.get('current_entry_type', 'IN'))
-                        dest = url_for('admin.dashboard') if u.role in ['Super Admin', 'IT Admin', 'Department Admin'] else url_for('staff.dashboard')
-                        return {'status': 'success', 'redirect': dest}
+                     return {'status': 'fail', 'message': 'Staff sign-in requires username, password, and live face verification.'}
             return {'status': 'fail', 'message': "Login Error"}
         else:
             msg = f"Blink {target_blinks} times ({current_blink_count}/{target_blinks})"
@@ -443,8 +427,11 @@ def global_face_login():
 
     return {'status': 'challenge', 'message': msg, 'step': current_step}
 
-@smart_login_bp.route('/api/refresh_faces', methods=['GET'])
+@smart_login_bp.route('/api/refresh_faces', methods=['POST'])
+@login_required
 def trigger_refresh_faces():
+    if not current_user.has_permission('view_users'):
+        return {'status': 'error', 'message': 'Access denied.'}, 403
     global FACE_CACHE
     FACE_CACHE = {}
     refresh_face_cache()

@@ -24,7 +24,17 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(150), nullable=False)
     role = db.Column(db.String(50), nullable=False) 
+    full_name = db.Column(db.String(150))
+    email = db.Column(db.String(254), unique=True)
+    employee_id = db.Column(db.String(80), unique=True)
+    department = db.Column(db.String(100))
+    designation = db.Column(db.String(50))
     face_encoding_path = db.Column(db.String(255))
+    face_embedding = db.Column(db.LargeBinary)
+    registration_method = db.Column(db.String(30))
+    registered_at = db.Column(db.DateTime)
+    account_status = db.Column(db.String(20), nullable=False, default='active')
+    biometric_consent = db.Column(db.Boolean, nullable=False, default=False)
     requires_reenrollment = db.Column(db.Boolean, default=False)
 
     def get_id(self):
@@ -32,7 +42,7 @@ class User(UserMixin, db.Model):
 
     @property
     def display_name(self):
-        return self.username
+        return self.full_name or self.username
 
     def has_permission(self, perm_name):
         if self.role == 'Super Admin':
@@ -44,6 +54,21 @@ class User(UserMixin, db.Model):
         for p in role_record.permissions:
             if p.name == perm_name: return True
         return False
+
+class StaffRegistrationRequest(db.Model):
+    __tablename__ = 'staff_registration_request'
+
+    id = db.Column(db.Integer, primary_key=True)
+    request_code = db.Column(db.String(36), unique=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='CASCADE'), unique=True, nullable=False)
+    status = db.Column(db.String(30), nullable=False, default='pending', index=True)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_by_admin_id = db.Column(db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'))
+    reviewed_at = db.Column(db.DateTime)
+    rejection_reason = db.Column(db.Text)
+    correction_message = db.Column(db.Text)
+    user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('staff_registration_request', uselist=False, cascade='all, delete-orphan'))
+    reviewer = db.relationship('User', foreign_keys=[reviewed_by_admin_id])
 
 class Student(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)

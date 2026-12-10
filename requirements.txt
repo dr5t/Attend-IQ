@@ -8,3 +8,4 @@ numpy
 python-dotenv
 psutil==5.9.8
 cryptography
+Pillow>=10.0

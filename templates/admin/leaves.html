@@ -13,6 +13,7 @@
             <div class="card-body">
                 <form action="{{ url_for('admin.bulk_delete_leaves') }}" method="POST" class="row g-3"
                     onsubmit="return confirm('WARNING: This action is permanent and cannot be undone. Are you sure you want to proceed?');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="col-md-3">
                         <select name="delete_type" class="form-select bg-dark text-white border-secondary" required>
                             <option value="" disabled selected>Select Target...</option>
@@ -64,12 +65,14 @@
 
                         <form action="{{ url_for('admin.revoke_leave', leave_id=leave.id) }}" method="POST"
                             id="revokeForm_{{ leave.id }}" style="display:inline;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <input type="hidden" name="revocation_reason" id="reason_{{ leave.id }}">
                         </form>
 
                         {% if current_user.role in ['Super Admin', 'Department Admin', 'IT Admin'] %}
                         <form action="{{ url_for('admin.delete_leave', leave_id=leave.id) }}" method="POST"
                             class="d-inline" onsubmit="return confirm('Permanently delete this leave record?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger" title="Permanently Delete">
                                 <i class="bi bi-trash"></i>
                             </button>
@@ -77,10 +80,14 @@
                         {% endif %}
 
                         {% if leave.status == 'Pending' %}
-                        <a href="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Approved') }}"
-                            class="btn btn-sm btn-success">Approve</a>
-                        <a href="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Rejected') }}"
-                            class="btn btn-sm btn-danger">Reject</a>
+                        <form action="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Approved') }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                        </form>
+                        <form action="{{ url_for('admin.update_leave_status', leave_id=leave.id, status='Rejected') }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                        </form>
                         {% elif leave.status == 'Approved' %}
                         <button type="button" class="btn btn-sm btn-warning"
                             onclick="promptRevoke('{{ leave.id }}')">Revoke</button>

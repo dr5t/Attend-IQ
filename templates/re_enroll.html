@@ -33,6 +33,7 @@
     const video = document.getElementById('videoElement');
     const captureBtn = document.getElementById('captureBtn');
     const statusMessage = document.getElementById('statusMessage');
+    const csrfToken = {{ csrf_token|tojson }};
 
     async function startCamera() {
         try {
@@ -68,7 +69,8 @@
             try {
                 const response = await fetch("{{ url_for('auth.re_enroll') }}", {
                     method: 'POST',
-                    body: formData
+                    body: formData,
+                    headers: { 'X-CSRF-Token': csrfToken }
                 });
 
                 const result = await response.json();

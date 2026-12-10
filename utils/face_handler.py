@@ -2,9 +2,76 @@ import face_recognition
 import os
 import cv2
 import pickle
+import io
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+from utils.crypto import encrypt_data, decrypt_data
 
 AUTHORIZED_DIR = "authorized_faces"
 ROLES = ["admin", "staff", "student"]
+MAX_FACE_IMAGE_BYTES = 5 * 1024 * 1024
+
+def extract_face_embedding(image_bytes):
+    if not image_bytes or len(image_bytes) > MAX_FACE_IMAGE_BYTES:
+        raise ValueError("Image must be no larger than 5 MB.")
+
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as image_file:
+            if image_file.format not in ("JPEG", "PNG"):
+                raise ValueError("Choose a JPG, JPEG, or PNG image.")
+            width, height = image_file.size
+            if width > 6000 or height > 6000 or width * height > 20_000_000:
+                raise ValueError("Image dimensions exceed the allowed limit.")
+            image_file.verify()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as error:
+        raise ValueError("Please upload a valid JPG or PNG image.") from error
+
+    image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("Please upload a valid JPG or PNG image.")
+
+    rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+    locations = face_recognition.face_locations(rgb_image, model="hog")
+    if len(locations) != 1:
+        raise ValueError("The image must contain exactly one detectable face.")
+
+    encodings = face_recognition.face_encodings(rgb_image, locations)
+    if len(encodings) != 1:
+        raise ValueError("The face could not be encoded. Try a clearer, front-facing photo.")
+
+    return np.asarray(encodings[0], dtype=np.float64), locations[0], image.shape[1], image.shape[0]
+
+def encrypt_face_embedding(encoding):
+    vector = np.asarray(encoding, dtype=np.float64)
+    if vector.shape != (128,) or not np.isfinite(vector).all():
+        raise ValueError("Invalid face embedding.")
+    return encrypt_data(vector.tobytes())
+
+def decrypt_face_embedding(encrypted_embedding):
+    vector = np.frombuffer(decrypt_data(bytes(encrypted_embedding)), dtype=np.float64)
+    if vector.shape != (128,) or not np.isfinite(vector).all():
+        raise ValueError("Stored face embedding is invalid.")
+    return vector
+
+def load_user_face_embedding(user):
+    if user.face_embedding:
+        return decrypt_face_embedding(user.face_embedding)
+    if not user.face_encoding_path or not os.path.exists(user.face_encoding_path):
+        return None
+
+    path = user.face_encoding_path
+    if path.lower().endswith('.pkl'):
+        with open(path, 'rb') as face_file:
+            data = face_file.read()
+        try:
+            encoding = pickle.loads(data)
+        except Exception:
+            encoding = pickle.loads(decrypt_data(data))
+    else:
+        image = face_recognition.load_image_file(path)
+        encodings = face_recognition.face_encodings(image)
+        encoding = encodings[0] if encodings else None
+    return np.asarray(encoding, dtype=np.float64) if encoding is not None else None
 
 def load_directory_faces():
     
@@ -41,9 +108,7 @@ def load_directory_faces():
                             from utils.crypto import decrypt_data
                             decrypted_data = decrypt_data(data)
                             encoding = pickle.loads(decrypted_data)
-                            with open(path, 'wb') as fw:
-                                pickle.dump(encoding, fw)
-                            print(f"  - [{role.upper()}] Migrated encrypted PKL to plain: {name}")
+                            print(f"  - [{role.upper()}] Loaded encrypted PKL: {name}")
                         except Exception:
                             raise
                     structured_faces[role].append({
@@ -116,7 +181,7 @@ def save_face_encoding(temp_image_path, role, identifier):
                 
             pkl_path = os.path.join(role_dir, f"{identifier}.pkl")
             with open(pkl_path, 'wb') as f:
-                pickle.dump(encodings[0], f)
+                f.write(encrypt_data(pickle.dumps(encodings[0])))
             return pkl_path
             
         return None

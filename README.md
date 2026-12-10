@@ -173,6 +173,27 @@ attendance/
 python create_admin.py
 ```
 
+The bootstrap command prompts for the administrator's name, official email, employee ID, department, explicit biometric consent, and a JPG/JPEG/PNG face photo. Use `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and optionally `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, `ADMIN_EMPLOYEE_ID`, `ADMIN_DEPARTMENT`, and `ADMIN_FACE_IMAGE` to provide these values from the environment. Existing databases must run `migrate_registration.py` before `create_admin.py`.
+
+For an existing administrator account with no registered face, run `create_admin.py` with that account's username (or `ADMIN_USERNAME`) and password. It verifies the account is already an administrator, then asks for consent and a detectable face photo; it does not offer a password-only browser enrollment path.
+
+## 🧑‍💼 Staff Registration and Face Verification
+
+The staff registration page is available at `/register`. Faculty and Department Staff can enroll using a JPG, JPEG, or PNG upload or a webcam capture. Both options use the same server-side face encoder; only the encrypted embedding is stored. New accounts and a unique request record are created atomically with `pending` status. Authorized reviewers use **Admin Dashboard → Staff Registration Requests** to approve, reject with a reason, or request corrections. Public registration cannot create Admin or Super Admin accounts.
+
+Before enabling registration on an existing database, stop the app and run these commands from the project directory using the configured `.env` and a valid `ENCRYPTION_KEY`:
+
+```powershell
+.\.venv\Scripts\python.exe migrate_registration.py
+.\.venv\Scripts\python.exe migrate_encryption.py
+```
+
+The first command adds registration metadata and the request/audit workflow table to the configured SQLite database, and backfills existing pending faculty/staff requests. Before any schema change, it creates a timestamped `.pre-registration-*.bak` SQLite backup beside the database and prints its path. It refuses to create or alter an empty database. If the configured database has not been initialized yet, run `python migrate_db.py` (or start `python app.py` once) first. Confirm `DATABASE_URL` points to the database containing your current users; Flask resolves a relative `sqlite:///database.db` to `instance/database.db`. The second command encrypts existing file-based face encodings. These migrations are safe to run again. Install dependencies with `pip install -r requirements.txt` (`Pillow` is now a direct dependency for safe image validation).
+
+Run the app with `.\.venv\Scripts\python.exe app.py`, then open `http://127.0.0.1:5001/register` or `http://localhost:5001/register` in a current browser and allow camera access. Browser camera APIs require localhost or HTTPS; plain HTTP on a LAN address and `file://` pages are not supported. Set `SESSION_COOKIE_SECURE=1` when deploying behind HTTPS.
+
+Sign-in requires approval, the account password, a live face match, and a blink challenge. Applicants with a correction request can enter their password to access only their correction form; the correction session expires after 10 minutes. Rejected applicants see the decision/reason after password entry but receive no authenticated session. The blink check is a basic liveness signal, not production-grade presentation-attack detection; high-risk deployments should add a tested anti-spoofing model or hardware-backed liveness provider. Biometric deletion is available through authorized account deletion in **Admin → Users**. Original face photos are not retained, so the Admin portal reports enrollment presence but does not serve a face photo.
+
 ---
 
 ## 🏃 Running the App

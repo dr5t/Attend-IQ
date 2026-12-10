@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="registration-shell">
+    <header class="registration-heading">
+        <p>ATTENDIQ / STAFF ONBOARDING</p>
+        <h1>Register your staff account</h1>
+        <span>New accounts remain pending until an administrator approves them.</span>
+        <div class="registration-progress" aria-live="polite"><span id="progressLabel">Step 1 of 3 / Account details</span><div><i id="progressBar"></i></div></div>
+    </header>
+
+    <form id="registrationForm" method="POST" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" id="registrationMethod" name="registration_method" value="photo_upload">
+        <div class="registration-fields">
+            <label>Full name<input name="full_name" maxlength="150" autocomplete="name" required></label>
+            <label>Official email<input name="email" type="email" maxlength="254" autocomplete="email" required></label>
+            <label>Employee / Faculty ID<input name="employee_id" maxlength="80" required></label>
+            <label>Department<input name="department" maxlength="100" required></label>
+            <label>Designation
+                <select name="designation" required>
+                    <option value="Faculty">Faculty</option>
+                    <option value="Department Staff">Department Staff</option>
+                </select>
+            </label>
+            <label>Username<input name="username" maxlength="150" autocomplete="username" required></label>
+            <label>Password<input name="password" type="password" minlength="12" autocomplete="new-password" required></label>
+            <label>Confirm password<input name="confirm_password" type="password" minlength="12" autocomplete="new-password" required></label>
+        </div>
+
+        <div class="registration-methods">
+            <article class="registration-method selected" id="uploadCard">
+                <label class="method-heading"><input type="radio" name="method_choice" value="photo_upload" checked><span>Upload Photo</span></label>
+                <p>Choose a clear, front-facing JPG or PNG with only you in frame.</p>
+                <input id="photoInput" name="photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                <img id="imagePreview" alt="Selected face preview" hidden>
+            </article>
+            <article class="registration-method" id="cameraCard">
+                <label class="method-heading"><input type="radio" name="method_choice" value="live_camera"><span>Live Face Registration</span></label>
+                <p>Use a live webcam frame. Position your face inside the guide before capture.</p>
+                <button class="btn btn-outline-info btn-sm" id="startCamera" type="button"><i class="bi bi-camera-video"></i> Register Using Live Face</button>
+                <div class="registration-camera" id="cameraFrame" hidden>
+                    <video id="registrationVideo" autoplay muted playsinline></video>
+                    <div class="face-box" id="faceBox" hidden></div>
+                </div>
+                <button class="btn btn-outline-light btn-sm mt-2" id="captureFace" type="button" disabled><i class="bi bi-camera"></i> Capture Face</button>
+                <button class="btn btn-outline-secondary btn-sm mt-2" id="retakeFace" type="button" hidden><i class="bi bi-arrow-counterclockwise"></i> Retake</button>
+            </article>
+        </div>
+
+        <div id="faceStatus" class="face-status" role="status">Choose an image to validate that exactly one face is visible.</div>
+        <label class="consent-row"><input id="biometricConsent" type="checkbox" name="biometric_consent" required> I consent to AttendIQ processing and storing an encrypted face embedding for account verification. I can request biometric deletion from an administrator.</label>
+        <button class="btn btn-info w-100 mt-3" id="submitRegistration" type="submit" disabled>Submit Registration</button>
+    </form>
+</section>
+
+<style>
+    .registration-shell { max-width: 1000px; margin: 2rem auto 3rem; color: #e9f2f4; }
+    .registration-heading { margin-bottom: 1.5rem; border-bottom: 1px solid rgba(75,207,190,.3); padding-bottom: 1rem; }
+    .registration-heading p { color: #4bcfbe; font-size: .75rem; font-weight: 700; letter-spacing: .12em; margin-bottom: .35rem; }
+    .registration-heading h1 { font-size: 1.8rem; margin-bottom: .25rem; }
+    .registration-heading span, .registration-method p { color: #afc4ca; }
+    .registration-progress { margin-top: 1rem; color: #afc4ca; font-size: .82rem; }
+    .registration-progress > div { height: 4px; margin-top: .45rem; overflow: hidden; background: #29414a; }
+    .registration-progress i { display: block; width: 34%; height: 100%; background: #4bcfbe; transition: width .2s ease; }
+    .registration-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+    .registration-fields label { display: grid; gap: .35rem; color: #c7d7dc; font-size: .9rem; }
+    .registration-fields input, .registration-fields select { width: 100%; min-height: 42px; padding: .55rem .7rem; color: #f2f7f8; background: #10232c; border: 1px solid #37515a; border-radius: 5px; }
+    .registration-methods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .registration-method { padding: 1rem; background: rgba(14,30,39,.88); border: 1px solid #344d56; border-radius: 7px; }
+    .registration-method.selected { border-color: #4bcfbe; box-shadow: inset 0 0 0 1px rgba(75,207,190,.18); }
+    .method-heading { display: flex; align-items: center; gap: .6rem; font-weight: 700; }
+    .method-heading input, .consent-row input { accent-color: #39bfae; }
+    .registration-method p { min-height: 2.8rem; margin: .55rem 0 .8rem; font-size: .9rem; }
+    #imagePreview { display: block; max-width: 100%; max-height: 230px; margin-top: .75rem; border-radius: 5px; }
+    .registration-camera { position: relative; margin-top: .75rem; background: #061116; }
+    .registration-camera video { display: block; width: 100%; height: auto; }
+    .face-box { position: absolute; border: 2px solid #4bcfbe; box-shadow: 0 0 0 999px rgba(4,14,18,.18); pointer-events: none; }
+    .face-status { min-height: 2.5rem; padding: .8rem 0 .2rem; color: #c6d8dd; }
+    .face-status[data-state="success"] { color: #62ddad; }
+    .face-status[data-state="error"] { color: #ff9a86; }
+    .consent-row { display: flex; align-items: flex-start; gap: .6rem; margin-top: .7rem; color: #bdcdd2; font-size: .88rem; }
+    .consent-row input { margin-top: .3rem; flex: 0 0 auto; }
+    @media (max-width: 700px) { .registration-fields, .registration-methods { grid-template-columns: 1fr; } .registration-heading h1 { font-size: 1.5rem; } }
+</style>
+
+<script>
+    const form = document.getElementById('registrationForm');
+    const photoInput = document.getElementById('photoInput');
+    const methodInput = document.getElementById('registrationMethod');
+    const statusBox = document.getElementById('faceStatus');
+    const submitButton = document.getElementById('submitRegistration');
+    const video = document.getElementById('registrationVideo');
+    const cameraFrame = document.getElementById('cameraFrame');
+    const faceBox = document.getElementById('faceBox');
+    const csrfToken = {{ csrf_token|tojson }};
+    const biometricConsent = document.getElementById('biometricConsent');
+    let cameraStream;
+    let detectionTimer;
+    let checking = false;
+    let validFace = false;
+    let previewUrl;
+
+    function setProgress(step) {
+        const labels = ['Account details', 'Face registration', 'Review and consent'];
+        document.getElementById('progressLabel').textContent = `Step ${step} of 3 / ${labels[step - 1]}`;
+        document.getElementById('progressBar').style.width = `${step * 33.333}%`;
+    }
+
+    function setStatus(message, state) {
+        statusBox.textContent = message;
+        statusBox.dataset.state = state || '';
+    }
+
+    function stopCamera() {
+        window.clearInterval(detectionTimer);
+        detectionTimer = null;
+        if (cameraStream) cameraStream.getTracks().forEach(track => track.stop());
+        cameraStream = null;
+        video.srcObject = null;
+        cameraFrame.hidden = true;
+        faceBox.hidden = true;
+        document.getElementById('captureFace').disabled = true;
+        document.getElementById('startCamera').disabled = false;
+    }
+
+    function setMethod(method) {
+        if (method === 'photo_upload') stopCamera();
+        methodInput.value = method;
+        document.getElementById('uploadCard').classList.toggle('selected', method === 'photo_upload');
+        document.getElementById('cameraCard').classList.toggle('selected', method === 'live_camera');
+        validFace = false;
+        submitButton.disabled = true;
+        faceBox.hidden = true;
+        setProgress(2);
+        setStatus(method === 'photo_upload' ? 'Choose an image to validate that exactly one face is visible.' : 'Start the camera and keep one face in view.', '');
+    }
+
+    document.querySelectorAll('input[name="method_choice"]').forEach(input => input.addEventListener('change', () => setMethod(input.value)));
+
+    async function checkFace(blob) {
+        if (!biometricConsent.checked) {
+            validFace = false;
+            submitButton.disabled = true;
+            setStatus('Consent is required before face image processing.', 'error');
+            return;
+        }
+        if (checking) return;
+        checking = true;
+        const data = new FormData();
+        data.append('photo', blob, 'face.jpg');
+        data.append('biometric_consent', 'on');
+        try {
+            const response = await fetch('{{ url_for("auth.registration_face_check") }}', {
+                method: 'POST', body: data, headers: { 'X-CSRF-Token': csrfToken }
+            });
+            const result = await response.json();
+            validFace = response.ok && result.status === 'success';
+            submitButton.disabled = !validFace;
+            if (validFace) setProgress(3);
+            setStatus(validFace ? 'One face detected. You can capture or submit this image.' : (result.message || 'Face could not be validated.'), validFace ? 'success' : 'error');
+            if (result.box && result.width && result.height && cameraFrame.hidden === false) {
+                const [left, top, right, bottom] = result.box;
+                faceBox.style.left = `${left / result.width * 100}%`;
+                faceBox.style.top = `${top / result.height * 100}%`;
+                faceBox.style.width = `${(right - left) / result.width * 100}%`;
+                faceBox.style.height = `${(bottom - top) / result.height * 100}%`;
+                faceBox.hidden = false;
+            } else if (!validFace) faceBox.hidden = true;
+        } catch (error) {
+            validFace = false;
+            submitButton.disabled = true;
+            setStatus('Could not reach the face validation service.', 'error');
+        } finally {
+            checking = false;
+        }
+    }
+
+    photoInput.addEventListener('change', () => {
+        validFace = false;
+        submitButton.disabled = true;
+        const file = photoInput.files[0];
+        if (!file) return;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(file);
+        const imagePreview = document.getElementById('imagePreview');
+        imagePreview.src = previewUrl;
+        imagePreview.hidden = false;
+        if (biometricConsent.checked) {
+            setStatus('Checking image for exactly one face...', '');
+            checkFace(file);
+        } else {
+            setStatus('Image selected. Give consent before face processing.', '');
+        }
+    });
+
+    biometricConsent.addEventListener('change', () => {
+        if (!biometricConsent.checked) {
+            stopCamera();
+            validFace = false;
+            submitButton.disabled = true;
+            setStatus('Consent is required before face image processing.', 'error');
+        } else if (photoInput.files.length) {
+            setStatus('Checking image for exactly one face...', '');
+            checkFace(photoInput.files[0]);
+        } else {
+            setStatus('Consent recorded. Choose a photo or start live capture.', '');
+        }
+    });
+
+    document.getElementById('startCamera').addEventListener('click', async () => {
+        if (cameraStream) return;
+        if (!biometricConsent.checked) {
+            setStatus('Give consent before starting the camera or processing face frames.', 'error');
+            return;
+        }
+        document.querySelector('input[name="method_choice"][value="live_camera"]').checked = true;
+        setMethod('live_camera');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setStatus('Camera access requires a modern browser on localhost or HTTPS.', 'error');
+            return;
+        }
+        try {
+            document.getElementById('startCamera').disabled = true;
+            cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+            video.srcObject = cameraStream;
+            cameraFrame.hidden = false;
+            document.getElementById('captureFace').disabled = false;
+            setStatus('Camera active. Center one face inside the frame.', '');
+            detectionTimer = window.setInterval(async () => {
+                if (checking || !video.videoWidth) return;
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                canvas.getContext('2d').drawImage(video, 0, 0);
+                const frame = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.78));
+                if (frame) checkFace(frame);
+            }, 1200);
+        } catch (error) {
+            document.getElementById('startCamera').disabled = false;
+            setStatus('Camera permission was denied or no camera is available.', 'error');
+        }
+    });
+
+    document.getElementById('captureFace').addEventListener('click', async () => {
+        if (!video.videoWidth || !validFace) {
+            setStatus('Wait until one face is detected before capturing.', 'error');
+            return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+        if (!blob) return;
+        const captured = new File([blob], 'live-face.jpg', { type: 'image/jpeg' });
+        const transfer = new DataTransfer();
+        transfer.items.add(captured);
+        photoInput.files = transfer.files;
+        methodInput.value = 'live_camera';
+        stopCamera();
+        document.getElementById('retakeFace').hidden = false;
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(captured);
+        const imagePreview = document.getElementById('imagePreview');
+        imagePreview.src = previewUrl;
+        imagePreview.hidden = false;
+        setStatus('Live capture ready. Submit when you are satisfied with the preview.', 'success');
+    });
+
+    document.getElementById('retakeFace').addEventListener('click', () => {
+        photoInput.value = '';
+        validFace = false;
+        submitButton.disabled = true;
+        document.getElementById('imagePreview').hidden = true;
+        document.getElementById('retakeFace').hidden = true;
+        document.getElementById('startCamera').click();
+    });
+
+    form.addEventListener('submit', event => {
+        const password = form.elements.password.value;
+        if (password !== form.elements.confirm_password.value) {
+            event.preventDefault();
+            setStatus('Passwords do not match.', 'error');
+        } else if (!validFace || !photoInput.files.length) {
+            event.preventDefault();
+            setStatus('A validated face image is required.', 'error');
+        } else if (!form.elements.biometric_consent.checked) {
+            event.preventDefault();
+            setStatus('Consent is required before biometric registration.', 'error');
+        } else {
+            submitButton.disabled = true;
+            submitButton.textContent = 'Submitting...';
+        }
+    });
+
+    window.addEventListener('beforeunload', stopCamera);
+</script>
+{% endblock %}

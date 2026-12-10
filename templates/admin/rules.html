@@ -13,6 +13,7 @@
         <div class="glass-card p-4">
             <h4 class="text-primary mb-3">Add / Edit Rule</h4>
             <form action="{{ url_for('admin.manage_rules') }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="action" id="ruleAction" value="add">
                 <input type="hidden" name="rule_id" id="formRuleId" value="">
 
@@ -114,6 +115,7 @@
 
                                 <form action="{{ url_for('admin.manage_rules') }}" method="POST" class="d-inline"
                                     onsubmit="return confirm('Delete this rule configuration?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="rule_id" value="{{ rule.id }}">
                                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
@@ -133,8 +135,9 @@
             <h5 class="text-danger mt-3">Auto-Flagging Audit</h5>
             <p class="text-white-50 small">Run the attendance audit to alert all students failing the Minimum Attendance
                 % constraint for their department.</p>
-            <a href="{{ url_for('analytics.run_audit') }}" class="btn btn-outline-danger btn-sm px-4">Run Attendance
-                Audit</a>
+            {% if current_user.role in ['Super Admin', 'IT Admin'] %}
+            <a href="{{ url_for('analytics.run_audit') }}" class="btn btn-outline-danger btn-sm px-4">Run Attendance Audit</a>
+            {% endif %}
         </div>
     </div>
 </div>

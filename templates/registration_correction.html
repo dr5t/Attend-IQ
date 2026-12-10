@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="correction-shell">
+    <p class="correction-kicker">STAFF REGISTRATION / CORRECTION</p>
+    <h1 class="h3">Update your registration details</h1>
+    <div class="alert alert-warning mt-3"><strong>Admin request:</strong><br>{{ registration_request.correction_message }}</div>
+    <form method="POST" enctype="multipart/form-data" class="correction-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label>Full name<input name="full_name" maxlength="150" value="{{ applicant.full_name or '' }}" required></label>
+        <label>Official email<input name="email" type="email" maxlength="254" value="{{ applicant.email or '' }}" required></label>
+        <label>Employee ID<input name="employee_id" maxlength="80" value="{{ applicant.employee_id or '' }}" required></label>
+        <label>Department<input name="department" maxlength="100" value="{{ applicant.department or '' }}" required></label>
+        <label>Username<input name="username" maxlength="150" value="{{ applicant.username }}" required></label>
+        <label class="wide">Replace face registration (optional)<input name="photo" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png"></label>
+        <p class="wide small text-white-50">Your account remains blocked until an administrator reviews the corrected request. The face embedding remains encrypted.</p>
+        <button class="btn btn-info wide" type="submit">Resubmit for approval</button>
+    </form>
+</section>
+<style>
+    .correction-shell { max-width: 760px; margin: 2rem auto; padding: clamp(1.2rem,4vw,2rem); color: #eef4f5; background: rgba(14,30,39,.94); border: 1px solid rgba(75,207,190,.34); border-radius: 7px; }
+    .correction-kicker { color: #4bcfbe; font-size: .75rem; font-weight: 700; }
+    .correction-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+    .correction-form label { display: grid; gap: .35rem; color: #bdcdd2; }
+    .correction-form input { min-width: 0; min-height: 42px; padding: .5rem .65rem; color: #f2f7f8; background: #10232c; border: 1px solid #37515a; border-radius: 5px; }
+    .correction-form .wide { grid-column: 1 / -1; }
+    @media(max-width:600px){.correction-form{grid-template-columns:1fr}.correction-form .wide{grid-column:auto}}
+</style>
+{% endblock %}
