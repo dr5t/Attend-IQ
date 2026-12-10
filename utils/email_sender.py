@@ -7,6 +7,9 @@ import ssl
 import os
 
 def send_email(to_email, subject, body, attachment_path=None, delete_attachment=False):
+    if not SENDER_EMAIL or not SENDER_PASSWORD:
+        print("[WARN] Email delivery skipped: SENDER_EMAIL/SENDER_PASSWORD not configured.")
+        return
     try:
         msg = EmailMessage()
         msg['Subject'] = subject
@@ -38,7 +41,9 @@ def send_email_async(to, subject, body, attachment_path=None, delete_attachment=
     thread.start()
     
 def send_intruder_alert(image_path, timestamp):
-    to_email = "tiwarishaurya395@gmail.com"
+    to_email = RECEIVER_EMAIL or SENDER_EMAIL
+    if not to_email:
+        return
     subject = f"Security Alert: Unknown Face Detected at {timestamp}"
     body = f"Unknown face recognized in system please check for this \nTimestamp: {timestamp}"
     

@@ -6,10 +6,14 @@ from models import User, StaffRegistrationRequest, AuditLog, db
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import face_recognition
+import numpy as np
 import hmac
-import time
 import math
+import random
 import re
+import secrets
+import threading
+import time
 import uuid
 from datetime import datetime
 from sqlalchemy import or_
@@ -19,6 +23,11 @@ from utils.face_handler import (
     extract_face_embedding,
     load_user_face_embedding,
     decrypt_face_embedding,
+    find_duplicate,
+    invalidate_face_cache,
+    load_active_admin,
+    fresh_frame,
+    assess_frame,
 )
 
 
@@ -54,78 +63,167 @@ def _admin_login(user, method):
     return url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
 
 
-def _live_blink(key, user, rgb, location):
-    state = session.get(key, {})
-    if state.get('id') != user.id or state.get('expires', 0) < time.time():
-        state = dict(id=user.id, expires=time.time() + 35, phase='start')
+AUTH_RATE = {}
+AUTH_LOCK = threading.Lock()
+AUTH_WINDOW = 900
+AUTH_LOCKOUT = 300
+AUTH_MAX_FAILURES = 5
+
+
+def _rate_blocked(key):
+    now = time.time()
+    with AUTH_LOCK:
+        failures, locked_until = AUTH_RATE.get(key, ([], 0))
+        failures = [stamp for stamp in failures if now - stamp < AUTH_WINDOW]
+        if locked_until > now:
+            AUTH_RATE[key] = (failures, locked_until)
+            return int(locked_until - now)
+        AUTH_RATE[key] = (failures, 0)
+        return 0
+
+
+def _rate_failure(key):
+    now = time.time()
+    with AUTH_LOCK:
+        failures, _ = AUTH_RATE.get(key, ([], 0))
+        failures = [stamp for stamp in failures if now - stamp < AUTH_WINDOW] + [now]
+        AUTH_RATE[key] = (failures, now + AUTH_LOCKOUT if len(failures) >= AUTH_MAX_FAILURES else 0)
+        return AUTH_RATE[key][1] > now
+
+
+def _rate_reset(key):
+    with AUTH_LOCK:
+        AUTH_RATE.pop(key, None)
+
+
+def _client_key(scope):
+    forwarded = request.headers.get('X-Forwarded-For', '')
+    return f"{scope}:{(forwarded.split(',')[0].strip() or request.remote_addr)}"
+
+
+CHALLENGE_KINDS = ('left', 'right', 'up', 'down')
+POSE_PROMPTS = {'front': 'look straight ahead', 'left': 'turn your head left', 'right': 'turn your head right', 'up': 'look up', 'down': 'look down'}
+
+
+def _live_challenge(encoding, rgb, location, kind, user_id):
+    state = session.get(f'{kind}_challenge')
+    if not state or state.get('user') != user_id:
+        return 'error', 'Verification session expired. Retry.'
+    if state.get('expires', 0) < time.time():
+        session.pop(f'{kind}_challenge', None)
+        return 'error', 'Verification timed out. Retry the camera.'
+    if state['step'] > 0:
+        stored = decrypt_face_embedding(bytes.fromhex(state['encoding']))
+        if float(face_recognition.face_distance([stored], encoding)[0]) > max(0.5, TOLERANCE):
+            session.pop(f'{kind}_challenge', None)
+            return 'fail', 'Face changed during verification. Start again.'
     landmarks = face_recognition.face_landmarks(rgb, [location])
     if not landmarks:
-        return 'Eyes not visible. Face the camera in better light.'
-    ratio = sum(_eye_aspect_ratio(landmarks[0][side]) for side in ('left_eye', 'right_eye')) / 2
-    if state['phase'] == 'start' and ratio > 0.25:
-        state['phase'] = 'close'
-    elif state['phase'] == 'close' and ratio < 0.21:
-        state['phase'] = 'open'
-    elif state['phase'] == 'open' and ratio > 0.25:
-        session.pop(key, None)
-        return None
-    session[key] = state
-    return 'Close both eyes briefly, then open them.' if state['phase'] == 'close' else 'Open both eyes and look straight ahead.'
+        return 'challenge', f"Keep your face in view and {POSE_PROMPTS[state['poses'][state['step']]]}."
+    current = 'front' if state['step'] == 0 else state['poses'][state['step'] - 1]
+    if not _pose_matches(landmarks[0], current):
+        return 'challenge', f"{POSE_PROMPTS[current].capitalize()}, keeping your whole face inside the guide."
+    state['step'] += 1
+    if state['step'] > len(state['poses']):
+        session.pop(f'{kind}_challenge', None)
+        return 'verified', ''
+    session[f'{kind}_challenge'] = state
+    if state['step'] == len(state['poses']):
+        return 'challenge', f"Centered. Now {POSE_PROMPTS[state['poses'][state['step'] - 1]]} to finish."
+    return 'challenge', f"Now {POSE_PROMPTS[state['poses'][state['step']]]}."
 
 
-def admin_face_login(user, encoding, rgb, location):
-    if not user or user.role not in ADMIN_ROLES or user.account_status not in ('active', 'approved'):
-        session.pop('admin_blink', None)
-        return dict(status='fail', message='Face sign-in unavailable for this account. Use the sign-in form.')
-    try:
-        known = load_user_face_embedding(user)
-        distance = float(face_recognition.face_distance([known], encoding)[0])
-        if not math.isfinite(distance) or not distance <= TOLERANCE:
-            raise ValueError
-        message = _live_blink('admin_blink', user, rgb, location)
-    except Exception:
-        session.pop('admin_blink', None)
-        return dict(status='fail', message='Face could not be verified. Use your password.')
-    if message:
-        return dict(status='challenge', message=message)
+def _start_challenge(kind, user_id, encoding):
+    poses = random.sample(CHALLENGE_KINDS, 2)
+    session[f'{kind}_challenge'] = {
+        'id': secrets.token_hex(16), 'user': user_id, 'poses': poses, 'step': 0,
+        'expires': time.time() + 45, 'encoding': encrypt_face_embedding(encoding).hex(),
+    }
+    return f"Keep your face centered and {POSE_PROMPTS[poses[0]]}."
+
+
+def _pose_matches(landmarks, pose):
+    import numpy as np
+    nose = np.mean(landmarks['nose_tip'], axis=0)
+    left_eye = np.mean(landmarks['left_eye'], axis=0)
+    right_eye = np.mean(landmarks['right_eye'], axis=0)
+    chin = np.mean(landmarks['chin'], axis=0)
+    span = float(right_eye[0] - left_eye[0]) or 1.0
+    yaw = float((nose[0] - left_eye[0]) - (right_eye[0] - nose[0])) / span
+    eye_to_nose = float(nose[1] - (left_eye[1] + right_eye[1]) / 2)
+    nose_to_chin = float(chin[1] - nose[1]) or 1.0
+    pitch = eye_to_nose / nose_to_chin
+    if pose == 'left':
+        return yaw > 0.18
+    if pose == 'right':
+        return yaw < -0.18
+    if pose == 'up':
+        return pitch < 0.48
+    if pose == 'down':
+        return pitch > 0.95
+    return abs(yaw) < 0.18 and 0.5 < pitch < 0.95
+
+
+def _expire_challenge(kind):
+    state = session.get(f'{kind}_challenge')
+    if state and state.get('expires', 0) < time.time():
+        session.pop(f'{kind}_challenge', None)
+
+
+def admin_face_login(user_id, encoding, rgb, location):
+    user = load_active_admin(user_id)
+    if user is None:
+        session.pop('face_challenge', None)
+        return dict(status='fail', code='account_blocked', message='This account cannot sign in. Use the sign-in form.')
+    known = load_user_face_embedding(user)
+    if known is None or float(face_recognition.face_distance([known], encoding)[0]) > TOLERANCE:
+        session.pop('face_challenge', None)
+        return dict(status='fail', code='not_found', message='Face not recognized. Retry or use password login.')
+    state = session.get('face_challenge')
+    if not state or state.get('user') != user.id or state.get('expires', 0) < time.time():
+        if request.form.get('start') != '1':
+            session['face_match_id'] = user.id
+            return dict(status='redirect', url=url_for('auth.login', face=1))
+        prompt = _start_challenge('face', user.id, encoding)
+        return dict(status='challenge', step='liveness', message=prompt)
+    result, message = _live_challenge(encoding, rgb, location, 'face', user.id)
+    if result == 'error':
+        return dict(status='fail', code='timeout', message=message)
+    if result == 'challenge':
+        return dict(status='challenge', step='liveness', message=message)
     return dict(status='success', redirect=_admin_login(user, 'Admin live face sign-in'))
 
 
-def _enroll_admin(user, image_bytes, encoding, location):
-    import cv2
-    import numpy as np
+def _enroll_admin(user, encoding, rgb, location):
     if request.form.get('consent') != 'yes':
         return jsonify(status='error', message='Confirm biometric consent first.'), 400
-    reference = session.get('camera_reference')
-    if reference:
-        known = decrypt_face_embedding(bytes.fromhex(reference))
-        distance = float(face_recognition.face_distance([known], encoding)[0])
-        if not math.isfinite(distance) or not distance <= TOLERANCE:
-            session.pop('camera_reference', None)
-            session.pop('enroll_blink', None)
-            return jsonify(status='fail', message='Face changed. Start again with only your face visible.')
-    rgb = cv2.cvtColor(cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
-    message = _live_blink('enroll_blink', user, rgb, location)
-    if message:
-        if not reference and session.get('enroll_blink', {}).get('phase') == 'close':
-            session['camera_reference'] = encrypt_face_embedding(encoding).hex()
-        return jsonify(status='challenge', message=message)
-    if not reference:
-        return jsonify(status='error', message='Please restart registration.'), 400
+    if not session.get('enroll_challenge') or session['enroll_challenge'].get('user') != user.id:
+        _start_challenge('enroll', user.id, encoding)
+    result, message = _live_challenge(encoding, rgb, location, 'enroll', user.id)
+    if result == 'error':
+        session.pop('enroll_challenge', None)
+        return jsonify(status='error', message=message), 400
+    if result == 'challenge':
+        return jsonify(status='challenge', step='liveness', message=message)
+    duplicates = find_duplicate(encoding, exclude_id=user.id)
+    if duplicates:
+        session.pop('enroll_challenge', None)
+        return jsonify(status='error', code='duplicate', message='This face is already registered to another account. Contact the Super Admin.'), 409
     encrypted = encrypt_face_embedding(encoding)
-    changed = User.query.filter_by(id=user.id, role=user.role, account_status=user.account_status,
-        registration_method=user.registration_method, face_embedding=None, face_encoding_path=None,
-        password_hash=user.password_hash).update(dict(face_embedding=encrypted, registration_method='live_camera',
-        registered_at=datetime.utcnow(), biometric_consent=True))
+    changed = User.query.filter_by(id=user.id, face_embedding=None, face_encoding_path=None,
+                                   password_hash=user.password_hash, account_status=user.account_status) \
+        .update(dict(face_embedding=encrypted, registration_method='live_camera',
+                     registered_at=datetime.utcnow(), biometric_consent=True))
     if changed != 1:
         db.session.rollback()
         return jsonify(status='error', message='Account changed. Sign in again.'), 409
-    target = _admin_login(user, 'Admin live face registration')
-    from routes import smart_login
-    with smart_login.CACHE_LOCK:
-        if smart_login.FACE_CACHE:
-            smart_login.FACE_CACHE[user.get_id()] = encoding
-    return jsonify(status='success', redirect=target)
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        return jsonify(status='error', message='This face is already registered to another account.'), 409
+    invalidate_face_cache()
+    return jsonify(status='success', redirect=_admin_login(user, 'Admin live face registration'))
 
 
 def _staff_redirect(user):
@@ -154,8 +252,11 @@ def login():
         return redirect(_staff_redirect(current_user))
 
     if request.method == 'POST' or request.args.get('cancel'):
-        for key in ('camera_reference', 'camera_expiry', 'enroll_blink', 'pending_staff_user_id'):
+        for key in ('camera_reference', 'camera_expiry', 'enroll_blink', 'pending_staff_user_id', 'face_challenge', 'enroll_challenge', 'face_match_id', 'staff_challenge'):
             session.pop(key, None)
+    if request.args.get('face'):
+        session.pop('face_challenge', None)
+        session.pop('face_match_id', None)
     pending_user_id = session.get('pending_staff_user_id')
     if request.method == 'POST':
         if not _valid_csrf_token():
@@ -170,8 +271,17 @@ def login():
 
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
+        rate_key = _client_key('password')
+        wait = _rate_blocked(rate_key)
+        if wait:
+            flash(f'Too many failed attempts. Try again in {wait} seconds.')
+            return render_template('login.html', role_type='Staff', csrf_token=_csrf_token()), 429
         user = User.query.filter(or_(User.username == username, User.email == username.lower())).first()
         if not user or not check_password_hash(user.password_hash, password):
+            if _rate_failure(rate_key):
+                db.session.add(AuditLog(user_name=(username or 'unknown')[:150], role='unknown',
+                                        action='Password sign-in locked', details='Repeated failed attempts'))
+                db.session.commit()
             flash('Invalid username or password.')
         elif user.account_status == 'pending':
             flash('Your registration request is awaiting administrator approval.')
@@ -192,9 +302,11 @@ def login():
         elif user.account_status not in ('active', 'approved'):
             flash('This account is not approved or has been disabled.')
         elif _needs_camera(user):
-            pending_user_id = session['pending_staff_user_id'] = user.id
+            _rate_reset(rate_key)
+            session['pending_staff_user_id'] = user.id
             session['camera_expiry'] = time.time() + 300
         elif user.role in ADMIN_ROLES:
+            _rate_reset(rate_key)
             return redirect(_admin_login(user, 'Admin password sign-in'))
         elif not user.face_embedding and not user.face_encoding_path:
             flash('No face is registered for this account. Contact an authorized administrator.')
@@ -214,6 +326,12 @@ def login():
                     flash('Your registration has been approved. Complete live face verification to sign in.')
 
     role_type = request.args.get('role', 'Staff').capitalize()
+    if pending_user_id and request.args.get('enroll'):
+        pending_user = db.session.get(User, pending_user_id)
+        if pending_user and _needs_camera(pending_user):
+            return render_template('login.html', role_type='Staff', csrf_token=_csrf_token(),
+                                   pending_verification=True, enrolling=True,
+                                   pending_username=pending_user.username)
     if pending_user_id:
         pending_user = db.session.get(User, pending_user_id)
         if not pending_user or pending_user.account_status not in ('active', 'approved'):
@@ -436,51 +554,116 @@ def verify_staff_face():
         return jsonify(status='fail', message='No camera image received.'), 400
 
     try:
-        image_bytes = photo.read()
-        encoding, location, width, height = extract_face_embedding(image_bytes)
+        captured_at = request.form.get('captured_at')
+        rgb_image = fresh_frame(photo.read(), captured_at)
+        encoding, issue, _, location = assess_frame(rgb_image)
+        if issue:
+            return jsonify(status='fail', code='quality', message=issue), 200
+        top, right, bottom, left = location
+        box = [left, top, right, bottom]
         if _needs_camera(user):
-            return _enroll_admin(user, image_bytes, encoding, location)
-        known_encoding = load_user_face_embedding(user)
-        distance = float(face_recognition.face_distance([known_encoding], encoding)[0])
-        if distance > TOLERANCE:
-            attempts = session.get('staff_face_attempts', 0) + 1
-            session['staff_face_attempts'] = attempts
-            if attempts >= 8:
-                session.pop('pending_staff_user_id', None)
-                session.pop('staff_face_liveness', None)
-                return jsonify(status='error', message='Too many failed attempts. Start sign-in again.'), 401
-            return jsonify(status='fail', message='Face did not match. Adjust your position and try again.'), 401
+            reply = _enroll_admin(user, encoding, rgb_image, location)
+        else:
+            known_encoding = load_user_face_embedding(user)
+            if known_encoding is None or float(face_recognition.face_distance([known_encoding], encoding)[0]) > TOLERANCE:
+                attempts = session.get('staff_face_attempts', 0) + 1
+                session['staff_face_attempts'] = attempts
+                if attempts >= 8:
+                    session.pop('pending_staff_user_id', None)
+                    session.pop('staff_face_liveness', None)
+                    return jsonify(status='error', message='Too many failed attempts. Start sign-in again.'), 401
+                return jsonify(status='fail', message='Face did not match. Adjust your position and try again.'), 200
+            reply = None
+        if reply is not None:
+            body, code = reply if isinstance(reply, tuple) else (reply, 200)
+            body['box'] = box
+            return jsonify(body), code
 
-        import cv2
-        import numpy as np
-        image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
-        rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-        landmarks = face_recognition.face_landmarks(rgb_image, [location])
-        if not landmarks:
-            return jsonify(status='challenge', message='Keep your face centered and blink once.'), 200
-        eyes_ratio = (_eye_aspect_ratio(landmarks[0]['left_eye']) + _eye_aspect_ratio(landmarks[0]['right_eye'])) / 2
-        phase = session.get('staff_face_liveness', 'await_close')
-        if phase == 'await_close' and eyes_ratio < 0.21:
-            session['staff_face_liveness'] = 'await_open'
-            return jsonify(status='challenge', message='Blink detected. Open your eyes to finish verification.'), 200
-        if phase == 'await_open' and eyes_ratio > 0.25:
-            session.clear()
-            login_user(user, fresh=True)
-            session.permanent = True
-            try:
-                from utils.logger import log_to_db
-                log_to_db(user.username, user.role, 'Authorized (Password and Face)')
-            except Exception:
-                pass
-            redirect_url = url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
-            return jsonify(status='success', redirect=redirect_url), 200
-
-        message = 'Blink once to verify.' if phase == 'await_close' else 'Open your eyes to finish verification.'
-        return jsonify(status='challenge', message=message), 200
+        if not session.get('staff_challenge') or session['staff_challenge'].get('user') != user.id:
+            _start_challenge('staff', user.id, encoding)
+        result, message = _live_challenge(encoding, rgb_image, location, 'staff', user.id)
+        if result == 'challenge':
+            return jsonify(status='challenge', message=message), 200
+        if result == 'error':
+            return jsonify(status='error', message=message), 200
+        session.clear()
+        login_user(user, fresh=True)
+        session.permanent = True
+        db.session.add(AuditLog(user_name=user.username, role=user.role, action='Password and live face sign-in'))
+        db.session.commit()
+        redirect_url = url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
+        return jsonify(status='success', redirect=redirect_url), 200
     except ValueError as error:
-        return jsonify(status='fail', message=str(error)), 400
+        return jsonify(status='fail', message=str(error)), 200
     except Exception:
         return jsonify(status='error', message='Face verification could not be completed.'), 400
+
+@auth_bp.route('/api/face-login', methods=['POST'])
+def api_face_login():
+    if not _valid_csrf_token():
+        return jsonify(status='error', message='Session expired. Reload this page.'), 400
+    if current_user.is_authenticated:
+        return jsonify(status='success', redirect=_staff_redirect(current_user)), 200
+    if _oversized_image_request():
+        return jsonify(status='error', message='Camera frame is too large.'), 413
+    rate_key = _client_key('face')
+    wait = _rate_blocked(rate_key)
+    if wait:
+        return jsonify(status='error', code='locked', message=f'Too many attempts. Try again in {wait} seconds.'), 429
+    photo = request.files.get('photo')
+    if not photo:
+        return jsonify(status='fail', message='No camera frame received.'), 400
+    try:
+        rgb = fresh_frame(photo.read(), request.form.get('captured_at'))
+        encoding, issue, _, location = assess_frame(rgb)
+        if issue:
+            return jsonify(status='fail', code='quality', message=issue), 200
+    except ValueError as error:
+        return jsonify(status='fail', message=str(error)), 200
+
+    entries = face_cache()
+    matched_id = None
+    if entries:
+        ids = list(entries)
+        distances = face_recognition.face_distance([entries[i] for i in ids], encoding)
+        room = session.get('face_match_id')
+        state = session.get('face_challenge')
+        if room and state and state.get('user') == room and float(distances[ids.index(room)]) <= max(0.5, TOLERANCE):
+            matched_id = room
+        else:
+            order = np.argsort(distances)
+            if not math.isfinite(float(distances[order[0]])) or float(distances[order[0]]) > TOLERANCE:
+                if _rate_failure(rate_key):
+                    return jsonify(status='error', code='locked', message='Too many attempts. Try again later.'), 429
+                return jsonify(status='fail', code='not_found', message='Face not recognized. Retry or use password login.'), 200
+            if len(order) > 1 and float(distances[order[1]]) - float(distances[order[0]]) < 0.05:
+                return jsonify(status='fail', code='ambiguous', message='Multiple possible matches. Use password login instead.'), 200
+            matched_id = ids[int(order[0])]
+
+    top, right, bottom, left = location
+    box = [left, top, right, bottom]
+    result = admin_face_login(matched_id, encoding, rgb, location)
+    result['box'] = box
+    if result.get('status') == 'fail':
+        if _rate_failure(rate_key):
+            return jsonify(status='error', code='locked', message='Too many attempts. Try again later.'), 429
+    elif result.get('status') == 'success':
+        _rate_reset(rate_key)
+    return jsonify(result), 200
+
+
+@auth_bp.route('/api/admin-face-enroll/start', methods=['POST'])
+@login_required
+def api_admin_enroll_start():
+    if not _valid_csrf_token():
+        return jsonify(status='error', message='Session expired. Reload this page.'), 400
+    user = load_active_admin(current_user.id)
+    if user is None:
+        return jsonify(status='error', message='This account cannot re-register.'), 403
+    if request.form.get('consent') != 'yes':
+        return jsonify(status='error', message='Confirm biometric consent first.'), 400
+    return jsonify(status='success', message='Place your face inside the guide.'), 200
+
 
 @auth_bp.route('/logout')
 @login_required
@@ -498,7 +681,10 @@ def re_enroll():
             else:
                 return redirect(url_for('staff.dashboard'))
         return redirect(url_for('student.dashboard'))
-        
+
+    if isinstance(current_user, User):
+        return redirect(url_for('auth.login', enroll=1))
+
     if request.method == 'POST':
         if not _valid_csrf_token():
             return jsonify({'status': 'fail', 'message': 'Invalid security token. Reload the page.'}), 400
@@ -520,6 +706,9 @@ def re_enroll():
                 encoding, _, _, _ = extract_face_embedding(file.read())
                 current_user.face_embedding = encrypt_face_embedding(encoding)
                 current_user.face_encoding_path = None
+                current_user.registration_method = 'live_camera'
+                current_user.biometric_consent = True
+                invalidate_face_cache()
             except ValueError as error:
                 return jsonify({'status': 'fail', 'message': str(error)}), 400
         else:

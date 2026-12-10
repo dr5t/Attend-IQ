@@ -3,6 +3,9 @@ import os
 import cv2
 import pickle
 import io
+import time
+import threading
+import hashlib
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 from utils.crypto import encrypt_data, decrypt_data
@@ -10,6 +13,175 @@ from utils.crypto import encrypt_data, decrypt_data
 AUTHORIZED_DIR = "authorized_faces"
 ROLES = ["admin", "staff", "student"]
 MAX_FACE_IMAGE_BYTES = 5 * 1024 * 1024
+
+ADMIN_ROLES = ('Super Admin', 'IT Admin', 'Department Admin')
+MIN_FACE_PX = 140
+MAX_FACE_RATIO = 0.62
+MIN_FACE_RATIO = 0.12
+MIN_BRIGHTNESS = 55
+MAX_BRIGHTNESS = 205
+MIN_SHARPNESS = 45
+CENTER_TOLERANCE = 0.22
+PROCESS_WIDTH = 640
+DUPLICATE_TOLERANCE = 0.5
+FRAME_MAX_AGE = 20
+CACHE_TTL = 300
+
+FACE_CACHE = {}
+CACHE_LOCK = threading.Lock()
+CACHE_VERSION = {'value': os.getpid()}
+
+
+def bump_face_cache_version():
+    CACHE_VERSION['value'] = time.time_ns()
+
+
+def face_cache_version():
+    return CACHE_VERSION['value']
+
+
+def load_active_admin(user_id):
+    from models import User, db
+    db.session.expire_all()
+    user = db.session.get(User, user_id)
+    if user is None or user.role not in ADMIN_ROLES or user.account_status not in ('active', 'approved'):
+        return None
+    return user
+
+
+def _recover_encodings(rgb, location):
+    height, width = rgb.shape[:2]
+    top, right, bottom, left = location
+    pad = int(max(right - left, bottom - top) * 0.2)
+    y1, y2 = max(0, top - pad), min(height, bottom + pad)
+    x1, x2 = max(0, left - pad), min(width, right + pad)
+    crop = np.ascontiguousarray(rgb[y1:y2, x1:x2])
+    if crop.shape[0] < 40 or crop.shape[1] < 40:
+        return []
+    boxes = face_recognition.face_locations(crop, 1, 'hog')
+    found = []
+    for (t, r, b, l) in boxes:
+        enc = face_recognition.face_encodings(crop, [(t, r, b, l)], num_jitters=1)
+        if enc:
+            found.append(((t + y1, r + x1, b + y1, l + x1), enc[0]))
+    if not any(abs(b[0] - top) <= 12 and abs(b[3] - left) <= 12 for b, _ in found):
+        enc = face_recognition.face_encodings(rgb, [location])
+        if enc:
+            found.append((location, enc[0]))
+    return found
+
+
+def decode_fresh_frame(image_bytes, max_age=FRAME_MAX_AGE):
+    if not image_bytes or len(image_bytes) > MAX_FACE_IMAGE_BYTES:
+        raise ValueError('Camera frame must be no larger than 5 MB.')
+    raw = np.frombuffer(image_bytes, dtype=np.uint8)
+    if raw.size < 4 or raw[0] != 0xFF or raw[1] != 0xD8:
+        raise ValueError('Camera frame could not be read.')
+    image = cv2.imdecode(raw, cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError('Camera frame could not be read.')
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+
+def fresh_frame(image_bytes, captured_at):
+    try:
+        age = time.time() - float(captured_at) / 1000
+    except (TypeError, ValueError):
+        raise ValueError('Camera frame is missing its capture time. Retry.')
+    if not 0 <= age <= FRAME_MAX_AGE:
+        raise ValueError('Camera frame expired. Retry.')
+    return decode_fresh_frame(image_bytes)
+
+
+def assess_frame(rgb):
+    height, width = rgb.shape[:2]
+    if width > PROCESS_WIDTH:
+        scale = PROCESS_WIDTH / width
+        rgb = cv2.resize(rgb, (PROCESS_WIDTH, int(height * scale)), interpolation=cv2.INTER_AREA)
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    brightness = float(gray.mean())
+    if brightness < MIN_BRIGHTNESS:
+        return None, 'Insufficient lighting. Move to a brighter spot.', rgb, None
+    if brightness > MAX_BRIGHTNESS:
+        return None, 'Lighting is too harsh. Reduce glare on your face.', rgb, None
+    locations = face_recognition.face_locations(rgb, 0, 'hog')
+    if not locations:
+        return None, 'No face detected. Look straight at the camera.', rgb, None
+    if len(locations) > 1:
+        return None, 'Multiple faces detected. Only you should be in view.', rgb, locations
+    top, right, bottom, left = locations[0]
+    face_w, face_h = right - left, bottom - top
+    if face_w < MIN_FACE_PX or face_h < MIN_FACE_PX:
+        return None, 'Face too far away. Move closer to the camera.', rgb, locations
+    face_h_ratio = face_h / height
+    if face_h_ratio > MAX_FACE_RATIO or face_w / width > 0.8:
+        return None, 'Face too close. Move back from the camera.', rgb, locations
+    if face_h_ratio < MIN_FACE_RATIO:
+        return None, 'Face too far away. Move closer to the camera.', rgb, locations
+    face_gray = gray[top:bottom, left:right]
+    if face_gray.size == 0 or cv2.Laplacian(face_gray, cv2.CV_64F).var() < MIN_SHARPNESS:
+        return None, 'Blurry image. Hold still and steady the camera.', rgb, locations
+    center_x, center_y = (left + right) / 2 / width, (top + bottom) / 2 / height
+    if abs(center_x - 0.5) > CENTER_TOLERANCE or abs(center_y - 0.5) > CENTER_TOLERANCE:
+        return None, 'Face not centered. Align your face inside the guide.', rgb, locations
+    encodings = face_recognition.face_encodings(rgb, locations)
+    if len(encodings) != 1:
+        return None, 'Face could not be read. Adjust the lighting and retry.', rgb, locations
+    return encodings[0], None, rgb, locations[0]
+
+
+def face_box_ratio(location, rgb):
+    height, width = rgb.shape[:2]
+    top, right, bottom, left = location
+    return (right - left) * (bottom - top) / float(width * height)
+
+
+def find_duplicate(encoding, exclude_id=None):
+    from models import User
+    query = User.query.filter(User.face_embedding.isnot(None))
+    if exclude_id:
+        query = query.filter(User.id != exclude_id)
+    matches = []
+    for candidate in query.with_entities(User.id, User.face_embedding).all():
+        try:
+            known = decrypt_face_embedding(bytes(candidate.face_embedding))
+        except Exception:
+            continue
+        if float(face_recognition.face_distance([known], encoding)[0]) <= DUPLICATE_TOLERANCE:
+            matches.append(candidate.id)
+    return matches
+
+
+def face_cache():
+    global FACE_CACHE
+    from models import User
+    with CACHE_LOCK:
+        if not FACE_CACHE or time.time() - FACE_CACHE['loaded_at'] > CACHE_TTL:
+            rows = User.query.filter(
+                User.account_status.in_(('active', 'approved')),
+                User.role.in_(ADMIN_ROLES),
+                User.face_embedding.isnot(None),
+            ).with_entities(User.id, User.face_embedding).all()
+            entries = {}
+            for row in rows:
+                try:
+                    entries[row.id] = decrypt_face_embedding(bytes(row.face_embedding))
+                except Exception:
+                    continue
+            FACE_CACHE = {'loaded_at': time.time(), 'version': face_cache_version(), 'entries': entries}
+        return FACE_CACHE['entries']
+
+
+def invalidate_face_cache():
+    global FACE_CACHE
+    bump_face_cache_version()
+    with CACHE_LOCK:
+        FACE_CACHE = {}
+
+
+def embedding_digest(encoding):
+    return hashlib.sha256(np.asarray(encoding, dtype=np.float64).tobytes()).hexdigest()
+
 
 def extract_face_embedding(image_bytes):
     if not image_bytes or len(image_bytes) > MAX_FACE_IMAGE_BYTES:

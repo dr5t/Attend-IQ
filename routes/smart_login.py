@@ -15,7 +15,7 @@ import threading
 import json
 import time
 import cv2
-from routes.auth import admin_face_login, _valid_csrf_token, _oversized_image_request
+from routes.auth import _valid_csrf_token, _oversized_image_request
 
 smart_login_bp = Blueprint('smart_login', __name__)
 
@@ -54,6 +54,7 @@ def refresh_face_cache():
 
             users = User.query.filter(
                 User.account_status.in_(('active', 'approved')),
+                User.role.in_(('Super Admin', 'IT Admin', 'Department Admin')),
                 db.or_(User.face_encoding_path.isnot(None), User.face_embedding.isnot(None))
             ).all()
             for user in users:
@@ -65,12 +66,6 @@ def refresh_face_cache():
                 except Exception as e:
                     print(f"Error loading face for User {user.username}: {e}")
 
-            directory_faces = load_directory_faces()
-            for role, faces in directory_faces.items():
-                for face in faces:
-                    key = f"file:{role}:{face['name']}"
-                    temp_cache[key] = face['encoding']
-            
             FACE_CACHE = temp_cache
             print(f"[INFO] Face Cache Refreshed: {len(FACE_CACHE)} faces loaded.")
             
@@ -205,8 +200,7 @@ def global_face_login():
             if matched_id.startswith('u_'):
                 if not _valid_csrf_token():
                     return {'status': 'fail', 'message': 'Session expired. Reload this page.'}, 400
-                user = db.session.get(User, int(matched_id[2:]))
-                return admin_face_login(user, unknown_encoding, unknown_image, location)
+                return {'status': 'redirect', 'url': url_for('auth.login', face=1), 'message': 'Face detected. Complete live verification to open your dashboard.'}
             session.pop('admin_blink', None)
             if not user_lat or not user_lng:
                 return {'status': 'fail', 'message': 'Location permissions required for attendance.'}
@@ -414,4 +408,6 @@ def trigger_refresh_faces():
     global FACE_CACHE
     FACE_CACHE = {}
     refresh_face_cache()
+    from utils.face_handler import invalidate_face_cache
+    invalidate_face_cache()
     return {'status': 'success', 'message': 'Cache reloaded'}

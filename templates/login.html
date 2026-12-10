@@ -1,33 +1,49 @@
 {% extends "base.html" %}
 
+{% set face_flow = pending_verification or request.args.get('face') %}
+
 {% block content %}
 <section class="staff-auth-wrap">
-    <div class="staff-auth-panel">
+    <div class="staff-auth-panel" data-camera-role="{{ 'enroll' if enrolling else 'verify' }}" id="authPanel"
+        data-csrf="{{ csrf_token }}" data-login-url="{{ url_for('auth.api_face_login') }}"
+        data-enroll-url="{{ url_for('auth.api_admin_enroll_start') }}" data-verify-url="{{ url_for('auth.verify_staff_face') }}"
+        data-password-url="{{ url_for('auth.login') }}">
         <p class="staff-auth-kicker">ATTENDIQ / SECURE ACCESS</p>
-        <h1>{{ 'Register your face' if enrolling else 'Face Verification' if pending_verification else role_type ~ ' Sign In' }}</h1>
+        <h1>{{ 'Register your face' if enrolling else 'Face Verification' if pending_verification else 'Face Sign In' if request.args.get('face') else role_type ~ ' Sign In' }}</h1>
 
+        {% if face_flow %}
         {% if pending_verification %}
         <p class="staff-auth-copy">Password accepted for <strong>{{ pending_username }}</strong>. Follow the camera prompts to continue.</p>
         {% if enrolling %}
-        <label class="mb-3"><input type="checkbox" id="cameraConsent"> I consent to storing an encrypted face template for administrator sign-in.</label>
+        <label class="mb-3 staff-auth-consent"><input type="checkbox" id="cameraConsent"> I consent to storing an encrypted face template for administrator sign-in.</label>
+        {% endif %}
+        {% else %}
+        <p class="staff-auth-copy">{{ 'Allow camera access to verify your face and open your dashboard.' if current_user.is_authenticated else 'Look at the camera. Registered administrators are recognised automatically with liveness checks.' }}</p>
         {% endif %}
         <div class="staff-camera-frame">
             <video id="authVideo" autoplay muted playsinline></video>
-            <div class="staff-camera-guide"></div>
+            <div id="authGuide" class="staff-camera-guide"></div>
         </div>
-        <p id="authStatus" class="staff-auth-status" role="status">Allow camera access, then keep your face centered and blink once.</p>
-        <button id="startAuthCamera" class="btn btn-info w-100" type="button"><i class="bi bi-camera-video"></i> {{ 'Register with live camera' if enrolling else 'Start Face Verification' }}</button>
+        <p id="authStatus" class="staff-auth-status" role="status" aria-live="polite">Allow camera access, then keep your face centered.</p>
+        <div class="staff-auth-actions">
+            <button id="retryCamera" class="btn btn-outline-light" type="button"><i class="bi bi-arrow-clockwise"></i> Retry Camera</button>
+            <button id="passwordFallback" class="btn btn-info" type="button"><i class="bi bi-key"></i> Login with Password</button>
+        </div>
+        {% if pending_verification %}
         <a class="staff-auth-link" href="{{ url_for('auth.login', cancel=1) }}">Cancel and sign in again</a>
         {% else %}
-        <p class="staff-auth-copy">Admins can sign in with a password or register their face on first sign-in. Staff need a password and face verification.</p>
-        <p><a class="staff-auth-link" href="{{ url_for('index') }}">Sign in with live camera</a></p>
+        <a class="staff-auth-link" href="{{ url_for('auth.login') }}">Enrol an administrator or sign in with password</a>
+        {% endif %}
+        {% else %}
+        <p class="staff-auth-copy">Admins sign in automatically with their face, enrol on first sign-in, or use a password. Staff need a password and live face verification.</p>
+        <p><a class="staff-auth-link" href="{{ url_for('auth.login', face=1) }}">Sign in with live camera</a></p>
         <form method="POST" action="{{ url_for('auth.login') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label class="form-label" for="username">Username or official email</label>
             <input class="form-control mb-3" type="text" name="username" id="username" autocomplete="username" required>
             <label class="form-label" for="password">Password</label>
             <input class="form-control mb-4" type="password" name="password" id="password" autocomplete="current-password" required>
-            <button class="btn btn-info w-100" type="submit">Sign in</button>
+            <button class="btn btn-info w-100" type="submit"><i class="bi bi-box-arrow-in-right"></i> Login with Password</button>
         </form>
         <a class="staff-auth-link" href="{{ url_for('auth.register_staff') }}">Register faculty or department staff</a>
         {% endif %}
@@ -40,88 +56,24 @@
     .staff-auth-kicker { color: #4bcfbe; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
     .staff-auth-panel h1 { font-size: 1.65rem; margin-bottom: .6rem; }
     .staff-auth-copy { color: #b6c8ce; margin-bottom: 1.5rem; }
+    .staff-auth-consent { display: block; color: #d8e4e7; }
     .staff-auth-panel .form-control { background: #10232c; border-color: #37515a; color: #f2f7f8; }
     .staff-camera-frame { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #061116; border-radius: 6px; }
-    .staff-camera-frame video { width: 100%; height: 100%; object-fit: cover; }
-    .staff-camera-guide { position: absolute; width: 48%; height: 72%; left: 26%; top: 14%; border: 2px solid rgba(75,207,190,.8); border-radius: 48%; pointer-events: none; }
+    .staff-camera-frame video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .staff-camera-guide { position: absolute; width: 48%; height: 76%; left: 26%; top: 12%; border: 2px solid rgba(75,207,190,.8); border-radius: 48%; pointer-events: none; transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease, border-color .18s ease; }
+    .staff-auth-panel[data-state="challenge"] .staff-camera-guide { border-color: rgba(255, 193, 7, .9); }
+    .staff-auth-panel[data-state="success"] .staff-camera-guide { border-color: rgba(25, 220, 140, 1); box-shadow: 0 0 22px rgba(25, 220, 140, .55); border-radius: 12px; }
+    .staff-auth-panel[data-state="error"] .staff-camera-guide, .staff-auth-panel[data-state="warning"] .staff-camera-guide { border-color: rgba(220, 53, 69, .9); }
     .staff-auth-status { min-height: 3rem; padding-top: .8rem; color: #c4d6db; }
+    .staff-auth-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .staff-auth-actions .btn { flex: 1 1 12rem; }
     .staff-auth-link { display: block; margin-top: 1rem; text-align: center; color: #70dfcf; }
+    @media (max-width: 575px) { .staff-auth-wrap { margin: 1.25rem auto; } .staff-auth-actions .btn { flex: 1 1 100%; } }
 </style>
+{% endblock %}
 
-{% if pending_verification %}
-<script>
-    const authVideo = document.getElementById('authVideo');
-    const authStatus = document.getElementById('authStatus');
-    const startAuthCamera = document.getElementById('startAuthCamera');
-    const csrfToken = {{ csrf_token|tojson }};
-    let authStream;
-    let authTimer;
-    let authBusy = false;
-
-    function stopAuthCamera() {
-        window.clearInterval(authTimer);
-        authTimer = null;
-        if (authStream) authStream.getTracks().forEach(track => track.stop());
-        authStream = null;
-        authVideo.srcObject = null;
-    }
-
-    window.addEventListener('beforeunload', stopAuthCamera);
-
-    startAuthCamera.addEventListener('click', async () => {
-        const consent = document.getElementById('cameraConsent');
-        if (consent && !consent.checked) {
-            authStatus.textContent = 'Confirm your consent before starting the camera.';
-            return;
-        }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            authStatus.textContent = 'Camera access requires a modern browser on localhost or HTTPS.';
-            return;
-        }
-        startAuthCamera.disabled = true;
-        try {
-            authStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-            authVideo.srcObject = authStream;
-            authStatus.textContent = 'Camera ready. Keep your face centered and blink once.';
-            authTimer = window.setInterval(verifyLiveFrame, 300);
-        } catch (error) {
-            authStatus.textContent = 'Camera permission was denied or no camera is available.';
-            startAuthCamera.disabled = false;
-        }
-    });
-
-    async function verifyLiveFrame() {
-        if (authBusy || !authVideo.videoWidth) return;
-        authBusy = true;
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 640 / authVideo.videoWidth);
-        canvas.width = Math.round(authVideo.videoWidth * scale);
-        canvas.height = Math.round(authVideo.videoHeight * scale);
-        canvas.getContext('2d').drawImage(authVideo, 0, 0);
-        const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
-        if (!image) { authBusy = false; return; }
-        const data = new FormData();
-        if (document.getElementById('cameraConsent')?.checked) data.append('consent', 'yes');
-        data.append('photo', image, 'camera.jpg');
-        try {
-            const response = await fetch('{{ url_for("auth.verify_staff_face") }}', {
-                method: 'POST', body: data, headers: { 'X-CSRF-Token': csrfToken }
-            });
-            const result = await response.json();
-            authStatus.textContent = result.message || 'Verifying face...';
-            if (result.status === 'success') {
-                stopAuthCamera();
-                window.location.assign(result.redirect);
-            } else if (result.status === 'error') {
-                stopAuthCamera();
-                startAuthCamera.disabled = false;
-            }
-        } catch (error) {
-            authStatus.textContent = 'Verification connection failed. Check the server and try again.';
-        } finally {
-            authBusy = false;
-        }
-    }
-</script>
+{% block scripts %}
+{% if face_flow %}
+<script src="{{ url_for('static', filename='js/face_auth.js') }}" defer></script>
 {% endif %}
 {% endblock %}

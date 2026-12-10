@@ -12,7 +12,7 @@ from sqlalchemy import or_
 from werkzeug.utils import secure_filename
 from models import db, User, Student, AccessLog, LocationSettings, DepartmentRule, GeofenceZone, StaffRegistrationRequest, AuditLog
 from utils.logger import log_to_db, log_audit
-from utils.face_handler import save_face_encoding, extract_face_embedding, encrypt_face_embedding, load_user_face_embedding
+from utils.face_handler import save_face_encoding, extract_face_embedding, encrypt_face_embedding, load_user_face_embedding, invalidate_face_cache
 from utils.credentials_logger import log_new_credentials
 from config import TOLERANCE
 
@@ -391,7 +391,7 @@ def delete_user(user_id):
             print(f'Failed to delete face file locally: {error}')
     db.session.delete(user)
     db.session.commit()
-    log_audit(current_user.username, current_user.role, f'Deleted User: {user.username}')
+    invalidate_face_cache()
     flash('User deleted entirely, including local biometric data.')
     return redirect(url_for('admin.manage_users'))
 
@@ -454,6 +454,7 @@ def edit_user(user_id):
  
             
         db.session.commit()
+        invalidate_face_cache()
         log_audit(current_user.username, current_user.role, f"Updated User: {username}")
         flash('User updated successfully.')
         return redirect(url_for('admin.manage_users'))

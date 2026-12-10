@@ -24,7 +24,10 @@
             Look straight at the camera and follow the prompts.
         </div>
 
-        <a class="btn btn-outline-light mt-2" href="{{ url_for('auth.login', role='management') }}">Admin password login or first-time setup</a>
+        <div class="mt-2 d-flex gap-2 justify-content-center flex-wrap">
+            <button type="button" id="retryCamera" class="btn btn-outline-info">Retry Camera</button>
+            <a class="btn btn-outline-light" href="{{ url_for('auth.login', role='management') }}">Login with Password</a>
+        </div>
         <div class="mt-3 bg-dark p-2 rounded d-inline-block border border-secondary">
             <div class="form-check form-check-inline">
                 <input class="form-check-input" type="radio" name="entry_type_global" id="entryInGlobal" value="IN"
@@ -180,7 +183,8 @@
                 idle: { stroke: `rgba(0, 255, 255, ${0.3 + pulseOpacity * 0.25})`, fill: `rgba(0, 255, 255, ${0.6 + pulseOpacity * 0.3})`, nodeSize: 2 },
                 challenge: { stroke: `rgba(218, 34, 255, ${0.4 + pulseOpacity * 0.3})`, fill: `rgba(218, 34, 255, ${0.7 + pulseOpacity * 0.25})`, nodeSize: 2.5 },
                 success: { stroke: `rgba(25, 135, 84, ${0.5 + pulseOpacity * 0.3})`, fill: `rgba(25, 255, 120, ${0.8 + pulseOpacity * 0.2})`, nodeSize: 3 },
-                intruder: { stroke: `rgba(220, 53, 69, ${0.5 + pulseOpacity * 0.4})`, fill: `rgba(255, 50, 50, ${0.8 + pulseOpacity * 0.2})`, nodeSize: 3 }
+                intruder: { stroke: `rgba(220, 53, 69, ${0.5 + pulseOpacity * 0.4})`, fill: `rgba(255, 50, 50, ${0.8 + pulseOpacity * 0.2})`, nodeSize: 3 },
+                redirect: { stroke: `rgba(255, 193, 7, ${0.4 + pulseOpacity * 0.3})`, fill: `rgba(255, 193, 7, ${0.7 + pulseOpacity * 0.25})`, nodeSize: 2.5 }
             };
             const colors = meshColors[meshState] || meshColors.idle;
 
@@ -210,7 +214,7 @@
             });
             ctxOverlay.font = '10px monospace';
             ctxOverlay.textAlign = 'center';
-            const labels = { idle: 'SCANNING...', challenge: 'VERIFYING', success: 'MATCHED ✓', intruder: 'UNKNOWN ✕' };
+            const labels = { idle: 'SCANNING...', challenge: 'VERIFYING', success: 'MATCHED ✓', intruder: 'UNKNOWN ✕', redirect: 'ADMIN DETECTED' };
             ctxOverlay.fillText(labels[meshState] || 'SCANNING...', cx, ch - 10);
 
             animationTime++;
@@ -219,6 +223,13 @@
         drawFaceMesh();
 
         let busy = false;
+        document.getElementById('retryCamera').addEventListener('click', () => {
+            if (!navigator.mediaDevices) return;
+            statusText.innerText = 'Requesting camera access…';
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } })
+                .then(stream => { video.srcObject = stream; scanning = true; meshState = 'idle'; statusText.innerText = 'Camera ready. Look straight at the camera.'; })
+                .catch(err => { statusText.innerText = err.name === 'NotAllowedError' ? 'Camera permission denied. Allow access or use password login.' : 'Camera unavailable. Close other camera apps or use password login.'; });
+        });
         window.addEventListener('pagehide', () => video.srcObject?.getTracks().forEach(track => track.stop()));
         setInterval(() => {
             if (!scanning || busy) return;
@@ -261,6 +272,14 @@
                             statusText.innerText = "Access Granted!";
                             statusText.className = 'mt-3 h5 text-success';
                             setTimeout(() => { window.location.href = data.redirect; }, 1000);
+                            return;
+                        }
+                        if (data.status === 'redirect') {
+                            scanning = false;
+                            video.srcObject?.getTracks().forEach(track => track.stop());
+                            statusText.innerText = data.message || 'Face detected.';
+                            statusText.className = 'mt-3 h5 text-success';
+                            window.location.assign(data.url);
                             return;
                         }
                         if (data.status === 'challenge') {

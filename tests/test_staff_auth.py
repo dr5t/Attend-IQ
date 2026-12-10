@@ -1,5 +1,8 @@
 import io
 import os
+
+os.environ.setdefault('ENCRYPTION_KEY', 'MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=')
+os.environ.setdefault('SECRET_KEY', 'unit-test-only-secret-key')
 import unittest
 import uuid
 from unittest.mock import patch
@@ -252,7 +255,7 @@ class StaffAuthenticationTests(unittest.TestCase):
             self.assertNotIn('pending_staff_user_id', browser_session)
             self.assertNotIn('_user_id', browser_session)
 
-    def test_face_verification_requires_a_blink_after_password(self):
+    def test_face_verification_requires_liveness_challenge_after_password(self):
         user = User(
             username='faculty', password_hash=generate_password_hash('Long-test-password-2026'),
             role='Faculty', department='Engineering', face_embedding=b'encrypted-reference',
@@ -267,19 +270,17 @@ class StaffAuthenticationTests(unittest.TestCase):
                 'username': 'faculty',
                 'password': 'Long-test-password-2026',
             })
+        with self.client.session_transaction() as browser_session:
+            self.assertNotIn('_user_id', browser_session)
 
-        _, encoded_image = cv2.imencode('.jpg', np.zeros((16, 16, 3), dtype=np.uint8))
-        image_bytes = encoded_image.tobytes()
-        closed_eye = [(0, 0), (1, 0), (2, 0), (4, 0), (3, 0), (1, 0)]
-        open_eye = [(0, 0), (1, -1), (2, -1), (4, 0), (3, 1), (1, 1)]
-        closed_landmarks = {'left_eye': closed_eye, 'right_eye': closed_eye}
-        open_landmarks = {'left_eye': open_eye, 'right_eye': open_eye}
-        with patch('routes.auth.extract_face_embedding', return_value=(np.zeros(128), (1, 9, 9, 1), 16, 16)), \
+        location = (0, 10, 10, 0)
+        with patch('routes.auth.fresh_frame', return_value=np.zeros((16, 16, 3), dtype=np.uint8)), \
+             patch('routes.auth.assess_frame', return_value=(np.zeros(128), None, None, location)), \
              patch('routes.auth.load_user_face_embedding', return_value=np.zeros(128)), \
-             patch('routes.auth.face_recognition.face_landmarks', side_effect=[[closed_landmarks], [open_landmarks]]):
+             patch('routes.auth._live_challenge', side_effect=[('challenge', 'Turn your head left.'), ('verified', '')]):
             closed_response = self.client.post(
                 '/api/staff-face-verify',
-                data={'photo': (io.BytesIO(image_bytes), 'frame.jpg')},
+                data={'photo': (io.BytesIO(b'frame'), 'frame.jpg')},
                 headers={'X-CSRF-Token': csrf_token},
                 content_type='multipart/form-data'
             )
@@ -289,7 +290,7 @@ class StaffAuthenticationTests(unittest.TestCase):
 
             open_response = self.client.post(
                 '/api/staff-face-verify',
-                data={'photo': (io.BytesIO(image_bytes), 'frame.jpg')},
+                data={'photo': (io.BytesIO(b'frame'), 'frame.jpg')},
                 headers={'X-CSRF-Token': csrf_token},
                 content_type='multipart/form-data'
             )
@@ -297,6 +298,13 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.assertEqual(open_response.get_json()['status'], 'success')
         with self.client.session_transaction() as browser_session:
             self.assertEqual(browser_session.get('_user_id'), f'u_{user.id}')
+
+    def test_frame_quality_gate_rejects_dark_frames(self):
+        from utils.face_handler import assess_frame
+
+        encoding, issue, _, _ = assess_frame(np.zeros((120, 120, 3), dtype=np.uint8))
+        self.assertIsNone(encoding)
+        self.assertIn('lighting', issue.lower())
 
     def test_incorrect_face_does_not_authenticate(self):
         user = User(

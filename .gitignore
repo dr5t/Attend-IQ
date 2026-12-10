@@ -5,6 +5,7 @@ Uid and passwords.csh
 
 # ===== VIRTUAL ENVIRONMENT =====
 .venv/
+.venv310/
 venv/
 env/
 
@@ -26,6 +27,7 @@ logs/
 
 # ===== PYTHON CACHE =====
 __pycache__/
+.pytest_cache/
 routes/__pycache__/
 utils/__pycache__/
 *.pyc

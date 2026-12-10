@@ -5,7 +5,6 @@ from werkzeug.security import generate_password_hash
 from sqlalchemy import or_
 from app import create_app
 from models import db, User
-from utils.face_handler import extract_face_embedding, encrypt_face_embedding
 
 app = create_app()
 
@@ -43,17 +42,6 @@ with app.app_context():
     if consent != 'yes':
         raise ValueError('Biometric consent is required to create a Super Admin account.')
 
-    face_path = os.getenv('ADMIN_FACE_IMAGE')
-    if not face_path and (not admin or not (admin.face_embedding or admin.face_encoding_path)):
-        face_path = input('Path to a JPG, JPEG, or PNG face photo: ').strip()
-    face_embedding = None
-    if face_path:
-        with open(face_path, 'rb') as image_file:
-            encoding, _, _, _ = extract_face_embedding(image_file.read())
-        face_embedding = encrypt_face_embedding(encoding)
-    elif not admin or not (admin.face_embedding or admin.face_encoding_path):
-        raise ValueError('A detectable face photo is required for password-plus-face sign-in.')
-
     duplicate = User.query.filter(
         or_(User.email == profile['email'], User.employee_id == profile['employee_id'])
     ).first()
@@ -67,11 +55,6 @@ with app.app_context():
         admin.account_status = 'active'
         for field, value in profile.items():
             setattr(admin, field, value)
-        if face_embedding:
-            admin.face_embedding = face_embedding
-            admin.face_encoding_path = None
-            admin.registration_method = 'photo_upload'
-            admin.registered_at = datetime.utcnow()
         admin.biometric_consent = True
         print('Admin credentials updated.')
     else:
@@ -81,10 +64,8 @@ with app.app_context():
             role='Super Admin',
             designation='Super Admin',
             account_status='active',
-            registration_method='photo_upload',
             registered_at=datetime.utcnow(),
             biometric_consent=True,
-            face_embedding=face_embedding,
             **profile
         )
         db.session.add(admin)
