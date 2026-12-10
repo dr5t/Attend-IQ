@@ -1,4 +1,5 @@
-from flask import Blueprint, jsonify, render_template, Response
+from flask import Blueprint, jsonify, render_template, Response, redirect, request, url_for
+from flask_login import current_user
 import csv
 import os
 from models import db, AccessLog, Leave, Student, DepartmentRule, Notification
@@ -6,6 +7,14 @@ from sqlalchemy import func, cast, String
 import json
 from datetime import datetime, date, timedelta
 analytics_bp = Blueprint('analytics', __name__)
+
+
+@analytics_bp.before_request
+def restrict_analytics():
+    if not current_user.is_authenticated:
+        return redirect(url_for('auth.login', next=request.url))
+    if current_user.role not in ('Super Admin', 'IT Admin'):
+        return "Access Denied", 403
 
 @analytics_bp.route('/dashboard')
 def dashboard():

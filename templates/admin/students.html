@@ -12,6 +12,7 @@
         <div class="glass-card">
             <div class="glass-header mb-3 text-success">Register New Student</div>
             <form action="{{ url_for('admin.add_student') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div class="mb-3">
                     <label class="text-white-50">Full Name</label>
                     <input type="text" name="name" class="form-control bg-transparent text-white"
@@ -70,6 +71,7 @@
                 Passwords will default to their ERP ID.
             </p>
             <form action="{{ url_for('admin.bulk_add_students') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div class="mb-3">
                     <label class="text-white-50">Image Archive ZIP</label>
                     <input type="file" name="zipfile" class="form-control bg-transparent text-white"
@@ -106,6 +108,7 @@
                                     <form action="{{ url_for('admin.delete_student', student_id=student.id) }}"
                                         method="POST" class="d-inline"
                                         onsubmit="return confirm('Delete this student?');">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                         <button type="submit" class="btn btn-sm btn-outline-danger">
                                             <i class="bi bi-trash"></i>
                                         </button>

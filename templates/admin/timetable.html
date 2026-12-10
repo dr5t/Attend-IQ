@@ -55,6 +55,7 @@
                                     class="bi bi-pencil"></i></button>
                             <form action="{{ url_for('admin.manage_timetable') }}" method="POST" style="display:inline;"
                                 onsubmit="return confirm('Delete this class?');">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="class_id" value="{{ c.id }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -84,6 +85,7 @@
             </div>
             <form action="{{ url_for('admin.manage_timetable') }}" method="POST" id="classForm">
                 <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <input type="hidden" name="action" id="formAction" value="add">
                     <input type="hidden" name="class_id" id="formClassId" value="">
 

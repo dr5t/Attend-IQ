@@ -109,8 +109,10 @@
             <div style="position: relative; z-index: 1;">
                 <h3 class="module-title text-warning neon-text">Analytics</h3>
                 <p class="module-desc text-white-50">Charts & Export Data.</p>
+                {% if current_user.role in ['Super Admin', 'IT Admin'] %}
                 <a href="{{ url_for('analytics.dashboard') }}" class="btn btn-outline-warning w-100 fw-bold mt-3">View
                     Analytics</a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -122,8 +124,10 @@
             <div style="position: relative; z-index: 1;">
                 <h3 class="module-title text-danger neon-text">Intruders</h3>
                 <p class="module-desc text-white-50">View detected unknown faces.</p>
+                {% if current_user.role in ['Super Admin', 'IT Admin'] %}
                 <a href="{{ url_for('admin.intruders') }}" class="btn btn-outline-danger w-100 fw-bold mt-3">View
                     Alerts</a>
+                {% endif %}
             </div>
         </div>
     </div>

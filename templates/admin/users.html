@@ -12,6 +12,23 @@
         <div class="glass-card">
             <div class="glass-header mb-3 text-info">Add New Admin/Staff</div>
             <form action="{{ url_for('admin.add_user') }}" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="mb-3">
+                    <label class="text-white-50">Full Name</label>
+                    <input type="text" name="full_name" maxlength="150" class="form-control bg-transparent text-white" required>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Official Email</label>
+                    <input type="email" name="email" maxlength="254" class="form-control bg-transparent text-white" required>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Employee / Faculty ID</label>
+                    <input type="text" name="employee_id" maxlength="80" class="form-control bg-transparent text-white" required>
+                </div>
+                <div class="mb-3">
+                    <label class="text-white-50">Department</label>
+                    <input type="text" name="department" maxlength="100" class="form-control bg-transparent text-white" required>
+                </div>
                 <div class="mb-3">
                     <label class="text-white-50">Username</label>
                     <input type="text" name="username" class="form-control bg-transparent text-white"
@@ -33,16 +50,23 @@
                     <select name="role" class="form-control bg-transparent text-white"
                         style="border-color: rgba(255,255,255,0.2);">
                         <option value="Faculty" class="text-dark">Faculty</option>
+                        <option value="Department Staff" class="text-dark">Department Staff</option>
+                        {% if current_user.role == 'Super Admin' %}
                         <option value="Super Admin" class="text-dark">Super Admin</option>
                         <option value="IT Admin" class="text-dark">IT Admin</option>
                         <option value="Department Admin" class="text-dark">Department Admin</option>
+                        {% endif %}
                         <option value="Proctor" class="text-dark">Proctor</option>
                     </select>
                 </div>
                 <div class="mb-3">
-                    <label class="text-white-50">Face Photo</label>
+                    <label class="text-white-50">Face Photo (JPG / JPEG / PNG)</label>
                     <input type="file" name="photo" class="form-control bg-transparent text-white"
-                        style="border-color: rgba(255,255,255,0.2);" accept="image/*">
+                        style="border-color: rgba(255,255,255,0.2);" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" name="biometric_consent" required>
+                    <label class="form-check-label text-white-50">I confirm the user has consented to encrypted face verification.</label>
                 </div>
                 <button type="submit" class="btn btn-info w-100 shadow-sm">Create User</button>
             </form>
@@ -58,7 +82,10 @@
                         <tr>
                             <th>ID</th>
                             <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Department</th>
                             <th>Role</th>
+                            <th>Status</th>
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -67,19 +94,29 @@
                         <tr>
                             <td>#{{ user.id }}</td>
                             <td class="fw-bold">{{ user.username }}</td>
+                            <td>{{ user.full_name or '-' }}</td>
+                            <td>{{ user.department or '-' }}</td>
                             <td>
                                 <span
                                     class="badge rounded-pill {{ 'bg-danger' if user.role == 'admin' else 'bg-success' }}">
                                     {{ user.role }}
                                 </span>
                             </td>
+                            <td>{{ user.account_status }}</td>
                             <td>
+                                {% if user.account_status == 'pending' %}
+                                <form action="{{ url_for('admin.approve_user', user_id=user.id) }}" method="POST" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success me-2" title="Approve account"><i class="bi bi-check-lg"></i></button>
+                                </form>
+                                {% endif %}
                                 <a href="{{ url_for('admin.edit_user', user_id=user.id) }}"
                                     class="btn btn-sm btn-outline-warning me-2">
                                     <i class="bi bi-pencil"></i>
                                 </a>
                                 <form action="{{ url_for('admin.delete_user', user_id=user.id) }}" method="POST"
                                     class="d-inline" onsubmit="return confirm('Delete this user?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                     <button type="submit" class="btn btn-sm btn-outline-danger">
                                         <i class="bi bi-trash"></i>
                                     </button>

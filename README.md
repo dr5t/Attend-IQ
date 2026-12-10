@@ -173,6 +173,25 @@ attendance/
 python create_admin.py
 ```
 
+The bootstrap command prompts for the administrator's name, official email, employee ID, department, explicit biometric consent, and a JPG/JPEG/PNG face photo. Use `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and optionally `ADMIN_FULL_NAME`, `ADMIN_EMAIL`, `ADMIN_EMPLOYEE_ID`, `ADMIN_DEPARTMENT`, and `ADMIN_FACE_IMAGE` to provide these values from the environment. Existing databases must run `migrate_registration.py` before `create_admin.py`.
+
+## 🧑‍💼 Staff Registration and Face Verification
+
+The staff registration page is available at `/register`. Faculty and Department Staff can enroll using a JPG, JPEG, or PNG upload or a webcam capture. Both options use the same server-side face encoder; only the encrypted embedding is stored. New accounts remain pending until an administrator approves them in **Admin → Users**. Admin roles cannot be self-selected: a Super Admin creates administrator accounts from that page.
+
+Before enabling registration on an existing database, stop the app and run these commands from the project directory using the configured `.env` and a valid `ENCRYPTION_KEY`:
+
+```powershell
+.\.venv\Scripts\python.exe migrate_registration.py
+.\.venv\Scripts\python.exe migrate_encryption.py
+```
+
+The first command adds registration metadata and account approval fields to the configured SQLite database. The second encrypts existing file-based face encodings. These migrations are safe to run again. No additional Python packages are needed beyond `requirements.txt`.
+
+Run the app with `.\.venv\Scripts\python.exe app.py`, then open `http://127.0.0.1:5001/register` or `http://localhost:5001/register` in a current browser and allow camera access. Browser camera APIs require localhost or HTTPS; plain HTTP on a LAN address and `file://` pages are not supported. Set `SESSION_COOKIE_SECURE=1` when deploying behind HTTPS.
+
+Sign-in requires the account password followed by a live face match and blink challenge. The blink check is a basic liveness signal, not production-grade presentation-attack detection; high-risk deployments should add a tested anti-spoofing model or a hardware-backed liveness provider. Biometric deletion is available through authorized account deletion in **Admin → Users**.
+
 ---
 
 ## 🏃 Running the App

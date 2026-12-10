@@ -7,6 +7,7 @@
             <div class="card-header">Edit User: {{ user.username }}</div>
             <div class="card-body">
                 <form method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="mb-3">
                         <label>Username</label>
                         <input type="text" name="username" class="form-control" value="{{ user.username }}" required>
@@ -19,17 +20,20 @@
                         <label>Role</label>
                         <select name="role" class="form-control">
                             <option value="Faculty" {% if user.role=='Faculty' %}selected{% endif %}>Faculty</option>
+                            <option value="Department Staff" {% if user.role=='Department Staff' %}selected{% endif %}>Department Staff</option>
+                            {% if current_user.role == 'Super Admin' %}
                             <option value="Super Admin" {% if user.role=='Super Admin' %}selected{% endif %}>Super Admin
                             </option>
                             <option value="IT Admin" {% if user.role=='IT Admin' %}selected{% endif %}>IT Admin</option>
                             <option value="Department Admin" {% if user.role=='Department Admin' %}selected{% endif %}>
                                 Department Admin</option>
+                            {% endif %}
                             <option value="Proctor" {% if user.role=='Proctor' %}selected{% endif %}>Proctor</option>
                         </select>
                     </div>
                     <div class="mb-3">
                         <label>Update Face Photo</label>
-                        <input type="file" name="photo" class="form-control" accept="image/*">
+                        <input type="file" name="photo" class="form-control" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
                     </div>
 
                     <button type="submit" class="btn btn-primary">Update User</button>

@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify
+from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session
 auth_bp = Blueprint('auth', __name__)
 
 from flask_login import login_user, logout_user, login_required, current_user
@@ -6,138 +6,260 @@ from models import User, db
 from werkzeug.security import check_password_hash, generate_password_hash
 import os
 import face_recognition
-import time
-import cv2
-import numpy as np
-import gc
-from config import TOLERANCE, FRAME_RESIZE
-from routes.smart_login import FACE_CACHE, refresh_face_cache, CACHE_LOCK
+import hmac
+import re
+from datetime import datetime
+from sqlalchemy import or_
+from config import TOLERANCE
+from utils.face_handler import (
+    encrypt_face_embedding,
+    extract_face_embedding,
+    load_user_face_embedding,
+)
+
+
+def _csrf_token():
+    token = session.get('_csrf_token')
+    if not token:
+        import secrets
+        token = secrets.token_urlsafe(32)
+        session['_csrf_token'] = token
+    return token
+
+
+def _valid_csrf_token():
+    expected = session.get('_csrf_token', '')
+    supplied = request.headers.get('X-CSRF-Token') or request.form.get('csrf_token', '')
+    return bool(expected and supplied and hmac.compare_digest(expected, supplied))
+
+
+def _staff_redirect(user):
+    if not hasattr(user, 'role'):
+        return url_for('student.dashboard')
+    if user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
+        return url_for('admin.dashboard')
+    return url_for('staff.dashboard')
+
+
+def _eye_aspect_ratio(points):
+    import numpy as np
+    eye = np.asarray(points, dtype=np.float64)
+    horizontal = np.linalg.norm(eye[0] - eye[3])
+    if horizontal == 0:
+        return 0
+    return (np.linalg.norm(eye[1] - eye[5]) + np.linalg.norm(eye[2] - eye[4])) / (2 * horizontal)
+
+
+def _oversized_image_request():
+    return request.content_length is not None and request.content_length > 6 * 1024 * 1024
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
 def login():
-
     if current_user.is_authenticated:
-        logout_user()
-        
+        return redirect(_staff_redirect(current_user))
+
+    pending_user_id = session.get('pending_staff_user_id')
     if request.method == 'POST':
+        if not _valid_csrf_token():
+            flash('Your sign-in form expired. Please try again.')
+            return render_template('login.html', role_type='Staff', csrf_token=_csrf_token())
+        session.pop('pending_staff_user_id', None)
+        session.pop('staff_face_liveness', None)
+        session.pop('staff_face_attempts', None)
+        pending_user_id = None
+
         username = request.form.get('username', '').strip()
-        password = request.form.get('password', '').strip()
-
-        user = User.query.filter_by(username=username).first()
-        if not user:
-            found_role = None
-            found_path = None
-            
-            for ext in ['.jpg', '.jpeg', '.png']:
-                path = os.path.join("authorized_faces", "admin", f"{username}{ext}")
-                if os.path.exists(path):
-                    found_role = 'Super Admin'
-                    found_path = path
-                    break
-            if not found_role:
-                for ext in ['.jpg', '.jpeg', '.png']:
-                    path = os.path.join("authorized_faces", "staff", f"{username}{ext}")
-                    if os.path.exists(path):
-                        found_role = 'Faculty'
-                        found_path = path
-                        break
-            
-            if found_role and found_path:
-                try:
-                    hashed_pw = generate_password_hash("1234")
-                    user = User(username=username, role=found_role, password_hash=hashed_pw, face_encoding_path=found_path)
-                    db.session.add(user)
-                    db.session.commit()
-                    
-                    # Log credentials to file (default password is "1234")
-                    from utils.credentials_logger import log_new_credentials
-                    log_new_credentials(username, username, "1234", found_role)
-                    
-                    print(f"[INFO] Auto-created DB user for manual login: {username} ({found_role})")
-                except Exception as e:
-                    print(f"[ERROR] Failed to create user during manual login: {e}")
-
-        if user and check_password_hash(user.password_hash, password):
-            if 'face_image' in request.files and request.files['face_image'].filename != '':
-                face_file = request.files['face_image']
-                try:
-                    # Optimize: Resize image to reduce memory usage
-                    img = cv2.imdecode(np.frombuffer(face_file.read(), np.uint8), cv2.IMREAD_COLOR)
-                    if img is not None:
-                        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
-                        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
-                        unknown_encodings = face_recognition.face_encodings(rgb_small_img)
-                        
-                        if unknown_encodings:
-                            unknown_encoding = unknown_encodings[0]
-                            
-                            # Use cache instead of loading from disk
-                            cache_key = f"u_{user.id}"
-                            with CACHE_LOCK:
-                                known_encoding = FACE_CACHE.get(cache_key)
-                                
-                                if known_encoding is None:
-                                    # Try file-based cache key if standard ID key fails
-                                    for k in FACE_CACHE:
-                                        if k.startswith('file:') and user.username in k:
-                                            known_encoding = FACE_CACHE[k]
-                                            break
-                            
-                            if known_encoding is not None:
-                                results = face_recognition.compare_faces([known_encoding], unknown_encoding, tolerance=TOLERANCE)
-                                if not results[0]:
-                                    print(f"[WARNING] Face mismatch for {user.username}. capturing intruder...")
-                                    try:
-                                        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                                        filename = f"intruder_login_{int(time.time())}.jpg"
-                                        intruder_dir = "intruders"
-                                        if not os.path.exists(intruder_dir):
-                                            os.makedirs(intruder_dir)
-                                        
-                                        save_path = os.path.join(intruder_dir, filename)
-                                        bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
-                                        cv2.imwrite(save_path, bgr_image)
-                                        
-                                        from utils.email_sender import send_intruder_alert
-                                        send_intruder_alert(save_path, timestamp)
-                                    except Exception as ex:
-                                        print(f"Intruder capture error: {ex}")
-                            else:
-                                print(f"[WARNING] No face encoding found for user {user.username}")
-                        else:
-                            print(f"[WARNING] No face path for user {user.username}")
-                    else:
-                        print("[WARNING] No face detected in uploaded image.")
-                except Exception as e:
-                    print(f"Face verification error: {e}")
-            else:
-                    print("[INFO] Login proceeded without face verification (Camera unavailable/skipped).")
-            
-            # Memory cleanup
-            gc.collect()
-            
-
-            login_user(user)
-            try:
-                from utils.logger import log_to_db
-                log_to_db(user.username, user.role, 'Authorized')
-            except Exception as e:
-                print(f"Logging failed: {e}")
-                
-            if getattr(user, 'requires_reenrollment', False):
-                dest = url_for('auth.re_enroll')
-                return render_template('success_redirect.html', redirect_url=dest)
-                
-            if user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
-                dest = url_for('admin.dashboard')
-            else:
-                dest = url_for('staff.dashboard')
-            return render_template('success_redirect.html', redirect_url=dest)
+        password = request.form.get('password', '')
+        user = User.query.filter(or_(User.username == username, User.email == username.lower())).first()
+        if not user or not check_password_hash(user.password_hash, password):
+            flash('Invalid username or password.')
+        elif user.account_status != 'active':
+            flash('This account is awaiting administrator approval or has been disabled.')
+        elif not user.face_embedding and not user.face_encoding_path:
+            flash('No face is registered for this account. Contact an authorized administrator.')
         else:
-            flash('Invalid username or password. Note: Students should use "Student Portal".')
+            try:
+                if load_user_face_embedding(user) is None:
+                    raise ValueError('Missing face embedding')
+            except Exception:
+                flash('The registered face is unavailable. Contact an authorized administrator.')
+            else:
+                session.pop('pending_staff_user_id', None)
+                session['pending_staff_user_id'] = user.id
+                session['staff_face_liveness'] = 'await_close'
+                session['staff_face_attempts'] = 0
+                pending_user_id = user.id
 
     role_type = request.args.get('role', 'Staff').capitalize()
-    return render_template('login.html', role_type=role_type)
+    if pending_user_id:
+        pending_user = db.session.get(User, pending_user_id)
+        if not pending_user or pending_user.account_status != 'active':
+            session.pop('pending_staff_user_id', None)
+            session.pop('staff_face_liveness', None)
+            pending_user_id = None
+        else:
+            role_type = 'Staff'
+    return render_template(
+        'login.html', role_type=role_type, csrf_token=_csrf_token(),
+        pending_verification=bool(pending_user_id),
+        pending_username=pending_user.username if pending_user_id else ''
+    )
+
+
+@auth_bp.route('/register', methods=['GET', 'POST'])
+def register_staff():
+    if current_user.is_authenticated:
+        return redirect(_staff_redirect(current_user))
+    if request.method == 'POST':
+        if _oversized_image_request():
+            flash('Image upload must be no larger than 5 MB.')
+            return render_template('registration.html', csrf_token=_csrf_token()), 413
+        if not _valid_csrf_token():
+            flash('Your registration form expired. Please try again.')
+            return render_template('registration.html', csrf_token=_csrf_token())
+
+        full_name = request.form.get('full_name', '').strip()
+        email = request.form.get('email', '').strip().lower()
+        employee_id = request.form.get('employee_id', '').strip()
+        department = request.form.get('department', '').strip()
+        designation = request.form.get('designation', '').strip()
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        method = request.form.get('registration_method', '')
+        photo = request.files.get('photo')
+
+        if designation not in ('Faculty', 'Department Staff'):
+            flash('Admin accounts can only be created by an authorized administrator.')
+        elif not all((full_name, email, employee_id, department, username)):
+            flash('Complete all required profile fields.')
+        elif len(full_name) > 150 or len(email) > 254 or len(employee_id) > 80 or len(department) > 100 or len(username) > 150:
+            flash('One or more fields exceed the allowed length.')
+        elif not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            flash('Enter a valid official email address.')
+        elif len(password) < 12:
+            flash('Password must contain at least 12 characters.')
+        elif password != confirm_password:
+            flash('Passwords do not match.')
+        elif request.form.get('biometric_consent') != 'on':
+            flash('Consent is required to collect and verify your face embedding.')
+        elif method not in ('photo_upload', 'live_camera') or not photo or not photo.filename:
+            flash('Upload a photo or capture a face using the camera.')
+        elif os.path.splitext(photo.filename)[1].lower() not in ('.jpg', '.jpeg', '.png'):
+            flash('Choose a JPG, JPEG, or PNG image.')
+        elif User.query.filter((User.username == username) | (User.email == email) | (User.employee_id == employee_id)).first():
+            flash('Username, email, or employee ID is already registered.')
+        else:
+            try:
+                image_bytes = photo.read()
+                encoding, _, _, _ = extract_face_embedding(image_bytes)
+                encrypted_embedding = encrypt_face_embedding(encoding)
+                user = User(
+                    username=username,
+                    password_hash=generate_password_hash(password),
+                    role=designation,
+                    full_name=full_name,
+                    email=email,
+                    employee_id=employee_id,
+                    department=department,
+                    designation=designation,
+                    face_embedding=encrypted_embedding,
+                    registration_method=method,
+                    registered_at=datetime.utcnow(),
+                    account_status='pending',
+                    biometric_consent=True,
+                )
+                db.session.add(user)
+                db.session.commit()
+                flash('Registration submitted. An administrator must approve your account before you can sign in.')
+                return redirect(url_for('auth.login'))
+            except ValueError as error:
+                db.session.rollback()
+                flash(str(error))
+            except Exception:
+                db.session.rollback()
+                flash('Registration could not be completed. Check the server encryption configuration and try again.')
+
+    return render_template('registration.html', csrf_token=_csrf_token())
+
+
+@auth_bp.route('/api/registration/face-check', methods=['POST'])
+def registration_face_check():
+    if not _valid_csrf_token():
+        return jsonify(status='error', message='Form expired. Reload the page and try again.'), 400
+    if _oversized_image_request():
+        return jsonify(status='error', message='Image upload must be no larger than 5 MB.'), 413
+    photo = request.files.get('photo')
+    if not photo:
+        return jsonify(status='error', message='No image received.'), 400
+    try:
+        _, location, width, height = extract_face_embedding(photo.read())
+        top, right, bottom, left = location
+        return jsonify(status='success', face_count=1, box=[left, top, right, bottom], width=width, height=height)
+    except ValueError as error:
+        return jsonify(status='fail', face_count=0, message=str(error)), 400
+    except Exception:
+        return jsonify(status='error', message='Could not process the image.'), 400
+
+
+@auth_bp.route('/api/staff-face-verify', methods=['POST'])
+def verify_staff_face():
+    if not _valid_csrf_token():
+        return jsonify(status='error', message='Verification expired. Reload the page.'), 400
+    if _oversized_image_request():
+        return jsonify(status='error', message='Camera frame is too large.'), 413
+    user_id = session.get('pending_staff_user_id')
+    user = db.session.get(User, user_id) if user_id else None
+    if not user or user.account_status != 'active':
+        return jsonify(status='error', message='Sign in with your password first.'), 401
+    photo = request.files.get('photo')
+    if not photo:
+        return jsonify(status='fail', message='No camera image received.'), 400
+
+    try:
+        image_bytes = photo.read()
+        encoding, location, width, height = extract_face_embedding(image_bytes)
+        known_encoding = load_user_face_embedding(user)
+        distance = float(face_recognition.face_distance([known_encoding], encoding)[0])
+        if distance > TOLERANCE:
+            attempts = session.get('staff_face_attempts', 0) + 1
+            session['staff_face_attempts'] = attempts
+            if attempts >= 8:
+                session.pop('pending_staff_user_id', None)
+                session.pop('staff_face_liveness', None)
+                return jsonify(status='error', message='Too many failed attempts. Start sign-in again.'), 401
+            return jsonify(status='fail', message='Face did not match. Adjust your position and try again.'), 401
+
+        import cv2
+        import numpy as np
+        image = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+        landmarks = face_recognition.face_landmarks(rgb_image, [location])
+        if not landmarks:
+            return jsonify(status='challenge', message='Keep your face centered and blink once.'), 200
+        eyes_ratio = (_eye_aspect_ratio(landmarks[0]['left_eye']) + _eye_aspect_ratio(landmarks[0]['right_eye'])) / 2
+        phase = session.get('staff_face_liveness', 'await_close')
+        if phase == 'await_close' and eyes_ratio < 0.21:
+            session['staff_face_liveness'] = 'await_open'
+            return jsonify(status='challenge', message='Blink detected. Open your eyes to finish verification.'), 200
+        if phase == 'await_open' and eyes_ratio > 0.25:
+            session.clear()
+            login_user(user, fresh=True)
+            session.permanent = True
+            try:
+                from utils.logger import log_to_db
+                log_to_db(user.username, user.role, 'Authorized (Password and Face)')
+            except Exception:
+                pass
+            redirect_url = url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
+            return jsonify(status='success', redirect=redirect_url), 200
+
+        message = 'Blink once to verify.' if phase == 'await_close' else 'Open your eyes to finish verification.'
+        return jsonify(status='challenge', message=message), 200
+    except ValueError as error:
+        return jsonify(status='fail', message=str(error)), 400
+    except Exception:
+        return jsonify(status='error', message='Face verification could not be completed.'), 400
 
 @auth_bp.route('/logout')
 @login_required
@@ -157,6 +279,10 @@ def re_enroll():
         return redirect(url_for('student.dashboard'))
         
     if request.method == 'POST':
+        if not _valid_csrf_token():
+            return jsonify({'status': 'fail', 'message': 'Invalid security token. Reload the page.'}), 400
+        if _oversized_image_request():
+            return jsonify({'status': 'fail', 'message': 'Image upload must be no larger than 5 MB.'}), 413
         if 'photo' not in request.files:
             return jsonify({'status': 'fail', 'message': 'No photo provided.'}), 400
             
@@ -168,18 +294,22 @@ def re_enroll():
         from werkzeug.utils import secure_filename
         from utils.face_handler import save_face_encoding
         
-        us_type = 'student' if hasattr(current_user, 'erp_id') else 'staff'
-        us_id = current_user.erp_id if hasattr(current_user, 'erp_id') else current_user.username
-        
-        filename = secure_filename(f"{getattr(current_user, 'name', current_user.username)}_{us_id}_reenroll.jpg")
-        temp_path = os.path.join(tempfile.gettempdir(), filename)
-        file.save(temp_path)
-        
-        pkl_path = save_face_encoding(temp_path, us_type, f"reenroll_{us_id}")
-        if not pkl_path:
-            return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
-             
-        current_user.face_encoding_path = pkl_path
+        if isinstance(current_user, User):
+            try:
+                encoding, _, _, _ = extract_face_embedding(file.read())
+                current_user.face_embedding = encrypt_face_embedding(encoding)
+                current_user.face_encoding_path = None
+            except ValueError as error:
+                return jsonify({'status': 'fail', 'message': str(error)}), 400
+        else:
+            us_id = current_user.erp_id
+            filename = secure_filename(f"{current_user.name}_{us_id}_reenroll.jpg")
+            temp_path = os.path.join(tempfile.gettempdir(), filename)
+            file.save(temp_path)
+            pkl_path = save_face_encoding(temp_path, 'student', f"reenroll_{us_id}")
+            if not pkl_path:
+                return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
+            current_user.face_encoding_path = pkl_path
         current_user.requires_reenrollment = False
         db.session.commit()
         
@@ -195,119 +325,7 @@ def re_enroll():
 
 @auth_bp.route('/face_login', methods=['POST'])
 def face_login():
-    if 'face_image' not in request.files:
-        return jsonify({'status': 'fail', 'message': 'No image received'})
-    
-    file = request.files['face_image']
-    username_hint = request.form.get('username')
-    role = request.form.get('role', 'staff')
-    
-    try:
-        # Optimize: Resize image to reduce memory usage
-        img = cv2.imdecode(np.frombuffer(file.read(), np.uint8), cv2.IMREAD_COLOR)
-        if img is None:
-            return jsonify({'status': 'fail', 'message': 'Invalid image'})
-            
-        small_img = cv2.resize(img, (0, 0), fx=FRAME_RESIZE, fy=FRAME_RESIZE)
-        rgb_small_img = cv2.cvtColor(small_img, cv2.COLOR_BGR2RGB)
-        
-        unknown_encodings = face_recognition.face_encodings(rgb_small_img)
-        
-        if not unknown_encodings:
-            return jsonify({'status': 'fail', 'message': 'No face detected'})
-        
-        unknown_encoding = unknown_encodings[0]
-        
-        candidates = []
-        if username_hint:
-            u = User.query.filter_by(username=username_hint).first()
-            if u:
-                candidates.append(u)
-        else:
-            if role == 'management':
-                candidates = User.query.all()
-            else:
-                candidates = User.query.filter(User.role == role).all()
-             
-        from routes.smart_login import FACE_CACHE, refresh_face_cache, CACHE_LOCK
-        if not FACE_CACHE:
-            refresh_face_cache()
-            
-        with CACHE_LOCK:
-            known_ids = list(FACE_CACHE.keys())
-            known_encodings = list(FACE_CACHE.values())
-        
-        if not known_encodings:
-             return jsonify({'status': 'fail', 'message': 'No registered faces found in cache.'})
-
-        best_match_user = None
-        best_distance = 1.0
-        second_best_distance = 1.0
-        from config import TOLERANCE
-        
-        distances = face_recognition.face_distance(known_encodings, unknown_encoding)
-        if len(distances) > 0:
-            best_match_idx = np.argmin(distances)
-            best_distance = distances[best_match_idx]
-            
-            if best_distance <= TOLERANCE:
-                matched_id = known_ids[best_match_idx]
-                
-                # Accuracy Improvement: Check for ambiguity
-                if len(distances) > 1:
-                    sorted_dists = np.sort(distances)
-                    second_best_distance = sorted_dists[1]
-                    if (second_best_distance - best_distance) < 0.05:
-                         return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please stand alone or align better.'})
-
-                if matched_id.startswith('u_'):
-                    user_id = int(matched_id.split('_')[1])
-                    best_match_user = User.query.get(user_id)
-                elif matched_id.startswith('file:admin:') or matched_id.startswith('file:staff:'):
-                    username = matched_id.split(':')[-1]
-                    best_match_user = User.query.filter_by(username=username).first()
-                              
-        if best_match_user:
-            # Accuracy Improvement: Check for ambiguity
-            if (second_best_distance - best_distance) < 0.05:
-                return jsonify({'status': 'fail', 'message': 'Ambiguous match. Please align better or try manual login.'})
-                  
-            login_user(best_match_user)
-            gc.collect()
-            try:
-                from utils.logger import log_to_db
-                log_to_db(best_match_user.username, best_match_user.role, 'Authorized (Face Login)')
-            except:
-                pass
-            
-            if best_match_user.role.lower() in ['super admin', 'it admin', 'department admin', 'admin']:
-                dest = url_for('admin.dashboard')
-            else:
-                dest = url_for('staff.dashboard')
-            return jsonify({'status': 'success', 'redirect': dest})
-
-        # Intruder alert logic if no match
-        try:
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            filename = f"intruder_facelogin_{int(time.time())}.jpg"
-            intruder_dir = "intruders"
-            if not os.path.exists(intruder_dir):
-                os.makedirs(intruder_dir)
-            
-            save_path = os.path.join(intruder_dir, filename)
-            bgr_image = cv2.cvtColor(unknown_image, cv2.COLOR_RGB2BGR)
-            cv2.imwrite(save_path, bgr_image)
-            
-            from utils.email_sender import send_intruder_alert
-            send_intruder_alert(save_path, timestamp)
-        except Exception as e:
-            print(f"Intruder alert error: {e}")
-
-        return jsonify({'status': 'fail', 'message': 'Face authentication failed.'})
-        
-    except Exception as e:
-        print(f"Face Login Error: {e}")
-        return jsonify({'status': 'error', 'message': 'Server error processing face'})
+    return jsonify({'status': 'fail', 'message': 'Staff sign-in requires both password and live face verification.'}), 403
 
 @auth_bp.route('/photo/<user_type>/<int:user_id>')
 @login_required
@@ -316,15 +334,25 @@ def get_profile_photo(user_type, user_id):
     if user_type == 'student':
         from models import Student
         user = Student.query.get(user_id)
+        if user and hasattr(current_user, 'erp_id') and current_user.id != user.id:
+            return "Access Denied", 403
+        if user and hasattr(current_user, 'role') and current_user.role in ('Faculty', 'Department Staff', 'Department Admin'):
+            if not current_user.department or current_user.department != user.department:
+                return "Access Denied", 403
+        if user and hasattr(current_user, 'role') and current_user.role not in ('Super Admin', 'IT Admin', 'Department Admin', 'Faculty', 'Department Staff') and not current_user.has_permission('view_students'):
+            return "Access Denied", 403
         if user and user.face_encoding_path:
             path = user.face_encoding_path
     elif user_type == 'user':
         from models import User
         user = User.query.get(user_id)
+        if user and current_user.get_id() != f"u_{user.id}":
+            if not hasattr(current_user, 'has_permission') or not current_user.has_permission('view_users'):
+                return "Access Denied", 403
         if user and user.face_encoding_path:
             path = user.face_encoding_path
             
-    if path and os.path.exists(path):
+    if path and os.path.exists(path) and os.path.splitext(path)[1].lower() in ('.jpg', '.jpeg', '.png', '.webp'):
         from flask import send_file
         return send_file(os.path.abspath(path))
     

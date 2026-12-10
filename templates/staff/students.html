@@ -8,6 +8,7 @@
             <div class="card-header">Add New Student</div>
             <div class="card-body">
                 <form action="{{ url_for('staff.add_student') }}" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="mb-3">
                         <label>Full Name</label>
                         <input type="text" name="name" class="form-control" required>
@@ -68,6 +69,7 @@
                             class="btn btn-sm btn-warning">Edit</a>
                         <form action="{{ url_for('staff.delete_student', student_id=student.id) }}" method="POST"
                             class="d-inline" onsubmit="return confirm('Are you sure?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <button type="submit" class="btn btn-sm btn-danger">Delete</button>
                         </form>
                     </td>

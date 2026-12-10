@@ -24,7 +24,17 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(150), nullable=False)
     role = db.Column(db.String(50), nullable=False) 
+    full_name = db.Column(db.String(150))
+    email = db.Column(db.String(254), unique=True)
+    employee_id = db.Column(db.String(80), unique=True)
+    department = db.Column(db.String(100))
+    designation = db.Column(db.String(50))
     face_encoding_path = db.Column(db.String(255))
+    face_embedding = db.Column(db.LargeBinary)
+    registration_method = db.Column(db.String(30))
+    registered_at = db.Column(db.DateTime)
+    account_status = db.Column(db.String(20), nullable=False, default='active')
+    biometric_consent = db.Column(db.Boolean, nullable=False, default=False)
     requires_reenrollment = db.Column(db.Boolean, default=False)
 
     def get_id(self):
@@ -32,7 +42,7 @@ class User(UserMixin, db.Model):
 
     @property
     def display_name(self):
-        return self.username
+        return self.full_name or self.username
 
     def has_permission(self, perm_name):
         if self.role == 'Super Admin':
