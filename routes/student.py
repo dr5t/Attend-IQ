@@ -38,7 +38,7 @@ def login():
                     except: pass
                     
                     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    subject = f"Access Granted (Password): Dr-D ID {student.erp_id[-4:]}"
+                    subject = f"Access Granted (Password): Attend-IQ ID {student.erp_id[-4:]}"
                     body = f"Hello {student.name},\n\nYour attendance system was accessed successfully via PASSWORD at {now}.\n\nIf this was you, no action is needed."
                     if student.email:
                         send_email_async(student.email, subject, body)
@@ -58,7 +58,7 @@ def login():
             session['face_attempts'] = 0
             return redirect(url_for('student.verify_face_page'))
         else:
-            flash('Invalid Dr-D ID')
+            flash('Invalid Attend-IQ ID')
             
     return render_template('student/login_erp.html')
 
@@ -97,7 +97,7 @@ def check_face():
         if match[0]:
             login_user(student) 
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            subject = f"Access Granted: Dr-D ID {student.erp_id[-4:]}"
+            subject = f"Access Granted: Attend-IQ ID {student.erp_id[-4:]}"
             body = f"Hello {student.name},\n\nYour attendance system was accessed successfully via Face Verification at {now}.\n\nIf this was you, no action is needed."
             if student.email:
                 send_email_async(student.email, subject, body)
@@ -214,7 +214,7 @@ def login_password():
             except: pass
             
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            subject = f"Access Granted (Password): Dr-D ID {student.erp_id[-4:]}"
+            subject = f"Access Granted (Password): Attend-IQ ID {student.erp_id[-4:]}"
             body = f"Hello {student.name},\n\nYour attendance system was accessed successfully via PASSWORD ({entry_type}) at {now}.\n\nIf this was you, no action is needed."
             if student.email:
                 send_email_async(student.email, subject, body)
@@ -240,7 +240,7 @@ def login_password():
             return redirect(url_for('student.dashboard'))
         else:
             now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            subject = f"SECURITY ALERT: Failed Login Attempt for Dr-D {student.erp_id[-4:]}"
+            subject = f"SECURITY ALERT: Failed Login Attempt for Attend-IQ ID {student.erp_id[-4:]}"
             body = f"Hello {student.name},\n\nSomeone is trying to get access of your system at {now}. \n\nPlease review it.\n\nIf it is you, please ignore the message but if not, please contact management of the system to secure your account."
         
             if student.email:

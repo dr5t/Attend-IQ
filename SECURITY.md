@@ -1,8 +1,8 @@
 # Security Policy
 
-## 🛡️ SmartAttend AI — Security Guidelines
+## 🛡️ Attend-IQ Smart Attendance System — Security Guidelines
 
-This document outlines the security architecture, policies, and practices for the SmartAttend AI system. It is intended for administrators, developers, and contributors who operate or maintain this system.
+This document outlines the security architecture, policies, and practices for the Attend-IQ Smart Attendance System. It is intended for administrators, developers, and contributors who operate or maintain this system.
 
 ---
 
@@ -22,7 +22,7 @@ This document outlines the security architecture, policies, and practices for th
 Please report security issues privately:
 
 1. **Email**: [shauryatiwari347@gmail.com](mailto:shauryatiwari347@gmail.com)
-2. **Subject line**: `[SECURITY] SmartAttend AI - <brief description>`
+2. **Subject line**: `[SECURITY] Attend-IQ Smart Attendance System - <brief description>`
 3. Include:
    - A description of the vulnerability
    - Steps to reproduce
@@ -139,4 +139,4 @@ instance/               # Flask instance folder
 
 ## 📜 License
 
-This security policy applies to the SmartAttend AI project, licensed under the [MIT License](LICENSE).
+This security policy applies to the Attend-IQ Smart Attendance System project, licensed under the [MIT License](LICENSE).

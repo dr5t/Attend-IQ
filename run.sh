@@ -1,7 +1,7 @@
 #!/bin/bash
 source .venv/bin/activate
 
-echo "Starting Smart Attendance System with Auto-Restart..."
+echo "Starting Attend-IQ Smart Attendance System with Auto-Restart..."
 
 while true; do
     echo "[$(date)] Launching App..."

@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="960" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050b18"/>
+      <stop offset="50%" stop-color="#0b1327"/>
+      <stop offset="100%" stop-color="#091020"/>
+    </linearGradient>
+    <linearGradient id="cyanIndigo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="emeraldCyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#22d3ee"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#818cf8"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0 1L10 5L0 9z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="18" fill="url(#bg)" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Subtle Grid -->
+  <g stroke="#1e293b" stroke-opacity="0.45" stroke-width="1">
+    <line x1="0" y1="88" x2="960" y2="88"/>
+    <line x1="0" y1="176" x2="960" y2="176"/>
+    <line x1="0" y1="264" x2="960" y2="264"/>
+    <line x1="0" y1="352" x2="960" y2="352"/>
+    <line x1="240" y1="0" x2="240" y2="440"/>
+    <line x1="480" y1="0" x2="480" y2="440"/>
+    <line x1="720" y1="0" x2="720" y2="440"/>
+  </g>
+
+  <!-- Title -->
+  <text x="480" y="38" text-anchor="middle" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" letter-spacing="0.4">Attend-IQ Smart Attendance System — Architecture Overview</text>
+  <rect x="340" y="48" width="280" height="2.5" rx="1.25" fill="url(#cyanIndigo)"/>
+
+  <!-- Column 1: Client Layer -->
+  <rect x="36" y="84" width="175" height="316" rx="12" fill="#0f172a" fill-opacity="0.88" stroke="#06b6d4" stroke-opacity="0.45" stroke-width="1.4"/>
+  <text x="123" y="110" text-anchor="middle" fill="#22d3ee" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1">CLIENT LAYER</text>
+
+  <rect x="52" y="128" width="143" height="58" rx="8" fill="#111c34" stroke="#38bdf8" stroke-opacity="0.35"/>
+  <text x="123" y="152" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Web UI &amp; Portals</text>
+  <text x="123" y="170" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Jinja2 + Bootstrap 5</text>
+
+  <rect x="52" y="200" width="143" height="58" rx="8" fill="#111c34" stroke="#22d3ee" stroke-opacity="0.35"/>
+  <text x="123" y="224" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Live Webcam Mesh</text>
+  <text x="123" y="242" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">WebRTC / HTTPS API</text>
+
+  <rect x="52" y="272" width="143" height="58" rx="8" fill="#111c34" stroke="#34d399" stroke-opacity="0.35"/>
+  <text x="123" y="296" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600">Browser Geolocation</text>
+  <text x="123" y="314" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10">Lat/Lng Geofence Proof</text>
+
+  <rect x="52" y="344" width="143" height="40" rx="8" fill="#111c34" stroke="#818cf8" stroke-opacity="0.35"/>
+  <text x="123" y="368" text-anchor="middle" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" font-weight="600">CSRF + Session Cookie</text>
+
+  <!-- Arrows Col 1 -> Col 2 -->
+  <line x1="211" y1="157" x2="251" y2="157" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+  <line x1="211" y1="229" x2="251" y2="229" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+  <line x1="211" y1="301" x2="251" y2="301" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Column 2: Flask Blueprints -->
+  <rect x="256" y="84" width="212" height="316" rx="12" fill="#0f172a" fill-opacity="0.88" stroke="#6366f1" stroke-opacity="0.5" stroke-width="1.4"/>
+  <text x="362" y="110" text-anchor="middle" fill="#a5b4fc" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1">FLASK BLUEPRINTS</text>
+
+  <rect x="272" y="126" width="180" height="34" rx="7" fill="#172038" stroke="#6366f1" stroke-opacity="0.4"/>
+  <text x="362" y="147" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">auth_bp · /login · /register</text>
+
+  <rect x="272" y="167" width="180" height="34" rx="7" fill="#172038" stroke="#06b6d4" stroke-opacity="0.4"/>
+  <text x="362" y="188" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">smart_login_bp · /api/*</text>
+
+  <rect x="272" y="208" width="180" height="34" rx="7" fill="#172038" stroke="#8b5cf6" stroke-opacity="0.4"/>
+  <text x="362" y="229" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">admin_bp · /admin/*</text>
+
+  <rect x="272" y="249" width="180" height="34" rx="7" fill="#172038" stroke="#3b82f6" stroke-opacity="0.4"/>
+  <text x="362" y="270" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">staff_bp · /staff/*</text>
+
+  <rect x="272" y="290" width="180" height="34" rx="7" fill="#172038" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="362" y="311" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">student_bp · /student/*</text>
+
+  <rect x="272" y="331" width="180" height="53" rx="7" fill="#172038" stroke="#22d3ee" stroke-opacity="0.4"/>
+  <text x="362" y="352" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11">analytics_bp · /analytics/*</text>
+  <text x="362" y="370" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">video_bp · /video_feed</text>
+
+  <!-- Arrows Col 2 -> Col 3 -->
+  <line x1="468" y1="184" x2="508" y2="184" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)"/>
+  <line x1="468" y1="266" x2="508" y2="266" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)"/>
+  <line x1="468" y1="348" x2="508" y2="348" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+
+  <!-- Column 3: Core Services / Utils -->
+  <rect x="513" y="84" width="204" height="316" rx="12" fill="#0f172a" fill-opacity="0.88" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.4"/>
+  <text x="615" y="110" text-anchor="middle" fill="#6ee7b7" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1">CORE SERVICES</text>
+
+  <rect x="529" y="128" width="172" height="54" rx="8" fill="#10222f" stroke="#06b6d4" stroke-opacity="0.4"/>
+  <text x="615" y="151" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Face AI &amp; Liveness</text>
+  <text x="615" y="168" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">face_handler.py · OpenCV</text>
+
+  <rect x="529" y="193" width="172" height="54" rx="8" fill="#10222f" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="615" y="216" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Crypto &amp; RBAC</text>
+  <text x="615" y="233" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">crypto.py · access_control.py</text>
+
+  <rect x="529" y="258" width="172" height="54" rx="8" fill="#10222f" stroke="#38bdf8" stroke-opacity="0.4"/>
+  <text x="615" y="281" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Geofence &amp; Rules</text>
+  <text x="615" y="298" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">geo.py · logger.py</text>
+
+  <rect x="529" y="323" width="172" height="61" rx="8" fill="#10222f" stroke="#f59e0b" stroke-opacity="0.4"/>
+  <text x="615" y="346" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Alerts &amp; Cloud Sync</text>
+  <text x="615" y="363" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">email_sender.py</text>
+  <text x="615" y="376" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">cloud_sync.py (daemon)</text>
+
+  <!-- Arrows Col 3 -> Col 4 -->
+  <line x1="717" y1="155" x2="757" y2="155" stroke="#22d3ee" stroke-width="1.8" marker-end="url(#arrowCyan)"/>
+  <line x1="717" y1="255" x2="757" y2="255" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrowEmerald)"/>
+  <line x1="717" y1="353" x2="757" y2="353" stroke="#818cf8" stroke-width="1.8" marker-end="url(#arrowIndigo)"/>
+
+  <!-- Column 4: Data & External -->
+  <rect x="762" y="84" width="162" height="316" rx="12" fill="#0f172a" fill-opacity="0.88" stroke="#f59e0b" stroke-opacity="0.45" stroke-width="1.4"/>
+  <text x="843" y="110" text-anchor="middle" fill="#fcd34d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1">STORAGE &amp; I/O</text>
+
+  <rect x="776" y="128" width="134" height="66" rx="8" fill="#181c30" stroke="#3b82f6" stroke-opacity="0.4"/>
+  <text x="843" y="153" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">SQLAlchemy DB</text>
+  <text x="843" y="170" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5">SQLite (dev)</text>
+  <text x="843" y="183" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5">PostgreSQL (prod)</text>
+
+  <rect x="776" y="206" width="134" height="66" rx="8" fill="#181c30" stroke="#10b981" stroke-opacity="0.4"/>
+  <text x="843" y="231" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600">Fernet Vault</text>
+  <text x="843" y="248" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5">Encrypted Embeddings</text>
+  <text x="843" y="261" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5">No Raw Photos Stored</text>
+
+  <rect x="776" y="284" width="134" height="48" rx="8" fill="#181c30" stroke="#ef4444" stroke-opacity="0.4"/>
+  <text x="843" y="306" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">Intruder &amp; Logs</text>
+  <text x="843" y="321" text-anchor="middle" fill="#94a3b8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="9.5">Captures · Audit Trail</text>
+
+  <rect x="776" y="342" width="134" height="42" rx="8" fill="#181c30" stroke="#8b5cf6" stroke-opacity="0.4"/>
+  <text x="843" y="367" text-anchor="middle" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600">SMTP Alerts</text>
+
+  <!-- Footer legend -->
+  <text x="480" y="423" text-anchor="middle" fill="#64748b" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5">Attend-IQ Smart Attendance System · Modular Flask Blueprint Architecture · AES-Encrypted Biometrics</text>
+</svg>
