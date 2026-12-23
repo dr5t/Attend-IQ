@@ -724,6 +724,125 @@ class StaffAuthenticationTests(unittest.TestCase):
         self.assertEqual(self.client.get('/admin/users').status_code, 403)
         self.assertEqual(self.client.get('/analytics/dashboard').status_code, 403)
 
+    def test_login_face_query_uses_login_camera_role(self):
+        response = self.client.get('/login?face=1')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'data-camera-role="login"', response.data)
+
+    def test_needs_correction_form_posts_to_correction_route(self):
+        applicant, registration_request = self._create_request(
+            status='needs_correction', account_status='needs_correction'
+        )
+        registration_request.correction_message = 'Fix your email.'
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        response = self.client.post('/login', data={
+            'csrf_token': csrf_token,
+            'username': applicant.username,
+            'password': 'Long-test-password-2026',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b'action="/registration/correction"', response.data)
+
+    def test_admin_face_login_allows_pose_tolerance_and_rejects_face_changed(self):
+        import time
+        from routes import auth as auth_module
+
+        admin = User(
+            username='face-admin', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', department='Administration',
+            face_embedding=b'encrypted-reference', account_status='active'
+        )
+        db.session.add(admin)
+        db.session.commit()
+
+        known = np.zeros(128)
+        turned = np.zeros(128)
+        turned[0] = 0.45  # > TOLERANCE (0.40) but <= 0.50 during active pose challenge
+        rgb = np.zeros((16, 16, 3), dtype=np.uint8)
+        location = (0, 10, 10, 0)
+
+        with self.app.test_request_context('/api/face-login', method='POST', data={'start': '1'}):
+            from flask import session as flask_session
+            flask_session['face_challenge'] = {
+                'id': 'c1', 'user': admin.id, 'poses': ['left', 'right'],
+                'step': 1, 'expires': time.time() + 45, 'encoding': '00',
+            }
+            with patch('routes.auth.load_active_admin', return_value=admin), \
+                 patch('routes.auth.load_user_face_embedding', return_value=known), \
+                 patch('routes.auth._live_challenge', return_value=('challenge', 'Turn your head left.')):
+                res = auth_module.admin_face_login(admin.id, turned, rgb, location)
+            self.assertEqual(res['status'], 'challenge')
+
+            flask_session['face_challenge'] = {
+                'id': 'c2', 'user': admin.id, 'poses': ['left', 'right'],
+                'step': 1, 'expires': time.time() + 45, 'encoding': '00',
+            }
+            with patch('routes.auth.load_active_admin', return_value=admin), \
+                 patch('routes.auth.load_user_face_embedding', return_value=known), \
+                 patch('routes.auth._live_challenge', return_value=('fail', 'Face changed during verification. Start again.')):
+                fail_res = auth_module.admin_face_login(admin.id, turned, rgb, location)
+            self.assertEqual(fail_res['status'], 'fail')
+            self.assertEqual(fail_res['code'], 'face_changed')
+
+    def test_re_enroll_updates_user_face_embedding_without_redirect_loop(self):
+        admin = User(
+            username='reenroll-admin', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', department='Administration',
+            account_status='active', requires_reenrollment=True,
+        )
+        db.session.add(admin)
+        db.session.commit()
+        csrf_token = self._csrf('/login')
+        g.pop('_login_user', None)
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f'u_{admin.id}'
+            browser_session['_fresh'] = True
+
+        page = self.client.get('/re_enroll')
+        self.assertEqual(page.status_code, 200)
+
+        new_vec = np.full(128, 0.1)
+        with patch('routes.auth.extract_face_embedding', return_value=(new_vec, (1, 9, 9, 1), 10, 10)), \
+             patch('routes.auth.find_duplicate', return_value=[]):
+            res = self.client.post(
+                '/re_enroll',
+                data={'photo': (io.BytesIO(b'fake-jpeg'), 'face.jpg')},
+                headers={'X-CSRF-Token': csrf_token},
+                content_type='multipart/form-data',
+            )
+        self.assertEqual(res.status_code, 200)
+        body = res.get_json()
+        self.assertEqual(body['status'], 'success')
+        self.assertEqual(body['redirect'], '/admin/dashboard')
+        db.session.refresh(admin)
+        self.assertFalse(admin.requires_reenrollment)
+        self.assertTrue(np.allclose(decrypt_face_embedding(admin.face_embedding), new_vec))
+
+    def test_student_with_matching_id_cannot_start_admin_face_enroll(self):
+        admin = User(
+            username='id-match-admin', password_hash=generate_password_hash('Long-test-password-2026'),
+            role='Super Admin', department='Administration', account_status='active',
+        )
+        student = Student(
+            erp_id='2024ID01', password_hash=generate_password_hash('Long-test-password-2026'),
+            name='Student One', department='Engineering',
+        )
+        db.session.add_all([admin, student])
+        db.session.commit()
+        self.assertEqual(admin.id, student.id)
+        csrf_token = self._csrf('/login')
+        g.pop('_login_user', None)
+        with self.client.session_transaction() as browser_session:
+            browser_session['_user_id'] = f's_{student.id}'
+            browser_session['_fresh'] = True
+        res = self.client.post(
+            '/api/admin-face-enroll/start',
+            data={'consent': 'yes'},
+            headers={'X-CSRF-Token': csrf_token},
+        )
+        self.assertEqual(res.status_code, 403)
+
 
 if __name__ == '__main__':
     unittest.main()

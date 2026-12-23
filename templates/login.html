@@ -4,7 +4,7 @@
 
 {% block content %}
 <section class="staff-auth-wrap">
-    <div class="staff-auth-panel" data-camera-role="{{ 'enroll' if enrolling else 'verify' }}" id="authPanel"
+    <div class="staff-auth-panel" data-camera-role="{{ 'enroll' if enrolling else ('verify' if pending_verification else 'login') }}" id="authPanel"
         data-csrf="{{ csrf_token }}" data-login-url="{{ url_for('auth.api_face_login') }}"
         data-enroll-url="{{ url_for('auth.api_admin_enroll_start') }}" data-verify-url="{{ url_for('auth.verify_staff_face') }}"
         data-password-url="{{ url_for('auth.login') }}">

@@ -5,7 +5,7 @@
     <p class="correction-kicker">STAFF REGISTRATION / CORRECTION</p>
     <h1 class="h3">Update your registration details</h1>
     <div class="alert alert-warning mt-3"><strong>Admin request:</strong><br>{{ registration_request.correction_message }}</div>
-    <form method="POST" enctype="multipart/form-data" class="correction-form">
+    <form method="POST" action="{{ url_for('auth.registration_correction') }}" enctype="multipart/form-data" class="correction-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <label>Full name<input name="full_name" maxlength="150" value="{{ applicant.full_name or '' }}" required></label>
         <label>Official email<input name="email" type="email" maxlength="254" value="{{ applicant.email or '' }}" required></label>

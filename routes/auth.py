@@ -28,6 +28,7 @@ from flask import (
 )
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 
@@ -170,7 +171,7 @@ def _start_challenge(kind, user_id, encoding):
         'id': secrets.token_hex(16), 'user': user_id, 'poses': poses, 'step': 0,
         'expires': time.time() + 45, 'encoding': encrypt_face_embedding(encoding).hex(),
     }
-    return f"Keep your face centered and {POSE_PROMPTS[poses[0]]}."
+    return 'Hold still and look straight ahead.'
 
 
 def _pose_matches(landmarks, pose):
@@ -198,13 +199,17 @@ def admin_face_login(user_id, encoding, rgb, location):
     user = load_active_admin(user_id)
     if user is None:
         session.pop('face_challenge', None)
-        return dict(status='fail', code='account_blocked', message='This account cannot sign in. Use the sign-in form.')
-    known = load_user_face_embedding(user)
-    if known is None or float(face_recognition.face_distance([known], encoding)[0]) > TOLERANCE:
-        session.pop('face_challenge', None)
-        return dict(status='fail', code='not_found', message='Face not recognized. Retry or use password login.')
+        session.pop('face_match_id', None)
+        return dict(status='error', code='account_blocked', message='This account cannot sign in. Use the sign-in form.')
     state = session.get('face_challenge')
-    if not state or state.get('user') != user.id or state.get('expires', 0) < time.time():
+    active_challenge = bool(state and state.get('user') == user.id and state.get('expires', 0) >= time.time())
+    known = load_user_face_embedding(user)
+    allowed_distance = max(0.5, TOLERANCE) if active_challenge else TOLERANCE
+    if known is None or float(face_recognition.face_distance([known], encoding)[0]) > allowed_distance:
+        session.pop('face_challenge', None)
+        session.pop('face_match_id', None)
+        return dict(status='fail', code='not_found', message='Face not recognized. Retry or use password login.')
+    if not active_challenge:
         if request.form.get('start') != '1':
             session['face_match_id'] = user.id
             return dict(status='redirect', url=url_for('auth.login', face=1))
@@ -212,7 +217,7 @@ def admin_face_login(user_id, encoding, rgb, location):
         return dict(status='challenge', step='liveness', message=prompt)
     result, message = _live_challenge(encoding, rgb, location, 'face', user.id)
     if result == 'error':
-        return dict(status='fail', code='timeout', message=message)
+        return dict(status='error', code='timeout', message=message)
     if result == 'fail':
         return dict(status='fail', code='face_changed', message=message)
     if result == 'challenge':
@@ -309,8 +314,10 @@ def login():
                 db.session.commit()
             flash('Invalid username or password.')
         elif user.account_status == 'pending':
+            _rate_reset(rate_key)
             flash('Your registration request is awaiting administrator approval.')
         elif user.account_status == 'needs_correction':
+            _rate_reset(rate_key)
             registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
             if registration_request and registration_request.status == 'needs_correction':
                 session['pending_correction_user_id'] = user.id
@@ -321,10 +328,12 @@ def login():
                 )
             flash('Your registration needs correction. Contact an administrator.')
         elif user.account_status == 'rejected':
+            _rate_reset(rate_key)
             registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
             reason = registration_request.rejection_reason if registration_request else None
             flash(f'Your staff registration was rejected. {reason or "Contact an administrator for details."}')
         elif user.account_status not in ('active', 'approved'):
+            _rate_reset(rate_key)
             flash('This account is not approved or has been disabled.')
         elif _needs_camera(user):
             _rate_reset(rate_key)
@@ -461,6 +470,9 @@ def register_staff():
             except ValueError as error:
                 db.session.rollback()
                 flash(str(error))
+            except IntegrityError:
+                db.session.rollback()
+                flash('Username, email, or employee ID is already registered.')
             except Exception:
                 db.session.rollback()
                 flash('Registration could not be completed. Check the server encryption configuration and try again.')
@@ -604,13 +616,20 @@ def verify_staff_face():
         if _needs_camera(user):
             reply = _enroll_admin(user, encoding, rgb_image, location)
         else:
+            staff_state = session.get('staff_challenge')
+            active_challenge = bool(
+                staff_state and staff_state.get('user') == user.id and staff_state.get('expires', 0) >= time.time()
+            )
+            allowed_distance = max(0.5, TOLERANCE) if active_challenge else TOLERANCE
             known_encoding = load_user_face_embedding(user)
-            if known_encoding is None or float(face_recognition.face_distance([known_encoding], encoding)[0]) > TOLERANCE:
+            if known_encoding is None or float(face_recognition.face_distance([known_encoding], encoding)[0]) > allowed_distance:
                 attempts = session.get('staff_face_attempts', 0) + 1
                 session['staff_face_attempts'] = attempts
                 if attempts >= 8:
                     session.pop('pending_staff_user_id', None)
                     session.pop('staff_face_liveness', None)
+                    session.pop('staff_challenge', None)
+                    session.pop('staff_face_attempts', None)
                     return jsonify(status='error', message='Too many failed attempts. Start sign-in again.'), 401
                 return jsonify(status='fail', message='Face did not match. Adjust your position and try again.'), 200
             reply = None
@@ -636,7 +655,7 @@ def verify_staff_face():
         db.session.add(AuditLog(user_name=user.username, role=user.role, action='Password and live face sign-in'))
         db.session.commit()
         redirect_url = url_for('auth.re_enroll') if user.requires_reenrollment else _staff_redirect(user)
-        return jsonify(status='success', redirect=redirect_url), 200
+        return jsonify(status='success', redirect=redirect_url, box=box), 200
     except ValueError as error:
         return jsonify(status='fail', message=str(error)), 200
     except Exception:
@@ -664,6 +683,8 @@ def api_face_login():
             return jsonify(status='fail', code='quality', message=issue), 200
     except ValueError as error:
         return jsonify(status='fail', message=str(error)), 200
+    except Exception:
+        return jsonify(status='error', message='Face verification could not be completed.'), 400
 
     entries = face_cache()
     matched_id = None
@@ -734,9 +755,6 @@ def re_enroll():
                 return redirect(url_for('staff.dashboard'))
         return redirect(url_for('student.dashboard'))
 
-    if isinstance(current_user, User):
-        return redirect(url_for('auth.login', enroll=1))
-
     if request.method == 'POST':
         if not _valid_csrf_token():
             return jsonify({'status': 'fail', 'message': 'Invalid security token. Reload the page.'}), 400
@@ -744,21 +762,58 @@ def re_enroll():
             return jsonify({'status': 'fail', 'message': 'Image upload must be no larger than 5 MB.'}), 413
         if 'photo' not in request.files:
             return jsonify({'status': 'fail', 'message': 'No photo provided.'}), 400
-            
+
         file = request.files['photo']
-        if file.filename == '':
+        if not file or not file.filename:
             return jsonify({'status': 'fail', 'message': 'No photo selected'}), 400
-             
-        us_id = current_user.erp_id
-        filename = secure_filename(f"{current_user.name}_{us_id}_reenroll.jpg")
-        temp_path = os.path.join(tempfile.gettempdir(), filename)
-        file.save(temp_path)
-        pkl_path = save_face_encoding(temp_path, 'student', f"reenroll_{us_id}")
-        if not pkl_path:
-            return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
-        current_user.face_encoding_path = pkl_path
-        current_user.requires_reenrollment = False
-        db.session.commit()
+        if os.path.splitext(file.filename)[1].lower() not in ('.jpg', '.jpeg', '.png'):
+            return jsonify({'status': 'fail', 'message': 'Choose a JPG, JPEG, or PNG image.'}), 400
+
+        if isinstance(current_user, User):
+            try:
+                encoding, _, _, _ = extract_face_embedding(file.read())
+                if find_duplicate(encoding, exclude_id=current_user.id):
+                    return jsonify({'status': 'fail', 'code': 'duplicate', 'message': 'This face is already registered to another account. Contact the Super Admin.'}), 409
+                encrypted_embedding = encrypt_face_embedding(encoding)
+                current_user.face_embedding = encrypted_embedding
+                current_user.face_encoding_path = None
+                current_user.registration_method = 'live_camera'
+                current_user.biometric_consent = True
+                current_user.requires_reenrollment = False
+                current_user.registered_at = _utc_now()
+                db.session.add(AuditLog(
+                    user_name=current_user.username,
+                    role=current_user.role,
+                    action='Face re-enrollment completed',
+                ))
+                db.session.commit()
+                invalidate_face_cache()
+            except ValueError as error:
+                db.session.rollback()
+                return jsonify({'status': 'fail', 'message': str(error)}), 400
+            except Exception:
+                db.session.rollback()
+                return jsonify({'status': 'error', 'message': 'Face re-enrollment could not be completed.'}), 400
+        else:
+            us_id = current_user.erp_id
+            filename = secure_filename(f"{current_user.name}_{us_id}_reenroll.jpg")
+            temp_path = os.path.join(tempfile.gettempdir(), filename)
+            try:
+                file.save(temp_path)
+                pkl_path = save_face_encoding(temp_path, 'student', f"reenroll_{us_id}")
+                if not pkl_path:
+                    return jsonify({'status': 'fail', 'message': 'Face not detected clearly. Try again.'}), 400
+                current_user.face_encoding_path = pkl_path
+                current_user.requires_reenrollment = False
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+                if os.path.exists(temp_path):
+                    try:
+                        os.remove(temp_path)
+                    except OSError:
+                        pass
+                return jsonify({'status': 'error', 'message': 'Face re-enrollment could not be completed.'}), 400
 
         try:
             from routes.smart_login import refresh_face_cache
@@ -766,8 +821,8 @@ def re_enroll():
         except Exception:
             pass
 
-        return jsonify({'status': 'success', 'redirect': url_for('index')})
-        
+        return jsonify({'status': 'success', 'redirect': _staff_redirect(current_user)})
+
     return render_template('re_enroll.html')
 
 @auth_bp.route('/face_login', methods=['POST'])

@@ -125,9 +125,9 @@
         const offsetY = (frame.clientHeight - vh * shown) / 2;
         const pad = Math.max(box[2] - box[0], box[3] - box[1]) * 0.25;
         const left = frame.clientWidth - (box[2] * shown + offsetX);
-        const top = box[3] * shown + offsetY;
+        const top = box[1] * shown + offsetY;
         const right = frame.clientWidth - (box[0] * shown + offsetX);
-        const bottom = box[1] * shown + offsetY;
+        const bottom = box[3] * shown + offsetY;
         guide.style.left = Math.max(0, (left - pad) / frame.clientWidth * 100) + '%';
         guide.style.top = Math.max(0, (top - pad) / frame.clientHeight * 100) + '%';
         guide.style.width = Math.min(100, (right - left + pad * 2) / frame.clientWidth * 100) + '%';
@@ -215,6 +215,19 @@
             inFlight = false;
         }
         scheduleNext(nextDelay);
+    }
+
+    if (consentBox) {
+        consentBox.addEventListener('change', () => {
+            if (consentBox.checked) {
+                locked = false;
+                startCamera();
+            } else {
+                stopCamera();
+                retryBtn.disabled = false;
+                say('Confirm biometric consent before starting the camera.', 'warning');
+            }
+        });
     }
 
     retryBtn.addEventListener('click', () => {
