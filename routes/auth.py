@@ -1,37 +1,61 @@
-from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session, Response
-auth_bp = Blueprint('auth', __name__)
-
-from flask_login import login_user, logout_user, login_required, current_user
-from models import User, StaffRegistrationRequest, AuditLog, db
-from werkzeug.security import check_password_hash, generate_password_hash
 import hashlib
-import html
-import os
-import face_recognition
-import numpy as np
 import hmac
+import html
 import math
+import os
 import random
 import re
 import secrets
+import tempfile
 import threading
 import time
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+
+import face_recognition
+import numpy as np
+from flask import (
+    Blueprint,
+    Response,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
+from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy import or_
+from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
+
 from config import TOLERANCE
+from models import AuditLog, StaffRegistrationRequest, Student, User, db
 from utils.face_handler import (
+    assess_frame,
+    decrypt_face_embedding,
     encrypt_face_embedding,
     extract_face_embedding,
-    load_user_face_embedding,
-    decrypt_face_embedding,
+    face_cache,
     find_duplicate,
+    fresh_frame,
     invalidate_face_cache,
     load_active_admin,
-    face_cache,
-    fresh_frame,
-    assess_frame,
+    load_user_face_embedding,
+    save_face_encoding,
 )
+
+auth_bp = Blueprint('auth', __name__)
+
+
+def _utc_now():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _utc_timestamp():
+    return datetime.now(timezone.utc).timestamp()
 
 
 def _csrf_token():
@@ -223,7 +247,7 @@ def _enroll_admin(user, encoding, rgb, location):
     changed = User.query.filter_by(id=user.id, face_embedding=None, face_encoding_path=None,
                                    password_hash=user.password_hash, account_status=user.account_status) \
         .update(dict(face_embedding=encrypted, registration_method='live_camera',
-                     registered_at=datetime.utcnow(), biometric_consent=True))
+                     registered_at=_utc_now(), biometric_consent=True))
     if changed != 1:
         db.session.rollback()
         return dict(status='error', message='Account changed. Sign in again.'), 409
@@ -290,7 +314,7 @@ def login():
             registration_request = StaffRegistrationRequest.query.filter_by(user_id=user.id).first()
             if registration_request and registration_request.status == 'needs_correction':
                 session['pending_correction_user_id'] = user.id
-                session['pending_correction_expires_at'] = int(datetime.utcnow().timestamp()) + 600
+                session['pending_correction_expires_at'] = int(_utc_timestamp()) + 600
                 return render_template(
                     'registration_correction.html', registration_request=registration_request,
                     applicant=user, csrf_token=_csrf_token()
@@ -412,7 +436,7 @@ def register_staff():
                     designation=designation,
                     face_embedding=encrypted_embedding,
                     registration_method=method,
-                    registered_at=datetime.utcnow(),
+                    registered_at=_utc_now(),
                     account_status='pending',
                     biometric_consent=True,
                 )
@@ -422,7 +446,7 @@ def register_staff():
                     request_code=str(uuid.uuid4()),
                     user_id=user.id,
                     status='pending',
-                    submitted_at=datetime.utcnow(),
+                    submitted_at=_utc_now(),
                 )
                 db.session.add(registration_request)
                 db.session.add(AuditLog(
@@ -449,7 +473,7 @@ def registration_correction():
     user_id = session.get('pending_correction_user_id')
     applicant = db.session.get(User, user_id) if user_id else None
     expires_at = session.get('pending_correction_expires_at', 0)
-    if not applicant or applicant.role not in ('Faculty', 'Department Staff') or datetime.utcnow().timestamp() > expires_at:
+    if not applicant or applicant.role not in ('Faculty', 'Department Staff') or _utc_timestamp() > expires_at:
         session.pop('pending_correction_user_id', None)
         session.pop('pending_correction_expires_at', None)
         return redirect(url_for('auth.login'))
@@ -504,7 +528,7 @@ def registration_correction():
                 applicant.registration_method = 'photo_upload'
             applicant.account_status = 'pending'
             registration_request.status = 'pending'
-            registration_request.submitted_at = datetime.utcnow()
+            registration_request.submitted_at = _utc_now()
             registration_request.reviewed_by_admin_id = None
             registration_request.reviewed_at = None
             registration_request.correction_message = None
@@ -725,10 +749,6 @@ def re_enroll():
         if file.filename == '':
             return jsonify({'status': 'fail', 'message': 'No photo selected'}), 400
              
-        import tempfile
-        from werkzeug.utils import secure_filename
-        from utils.face_handler import save_face_encoding
-
         us_id = current_user.erp_id
         filename = secure_filename(f"{current_user.name}_{us_id}_reenroll.jpg")
         temp_path = os.path.join(tempfile.gettempdir(), filename)
@@ -803,7 +823,6 @@ def get_profile_photo(user_type, user_id):
     path = None
     user = None
     if user_type == 'student':
-        from models import Student
         user = db.session.get(Student, user_id)
         if user and hasattr(current_user, 'erp_id') and current_user.id != user.id:
             return "Access Denied", 403
@@ -815,7 +834,6 @@ def get_profile_photo(user_type, user_id):
         if user and user.face_encoding_path:
             path = user.face_encoding_path
     elif user_type == 'user':
-        from models import User
         user = db.session.get(User, user_id)
         if user and current_user.get_id() != f"u_{user.id}":
             if not hasattr(current_user, 'has_permission') or not current_user.has_permission('view_users'):
@@ -826,7 +844,6 @@ def get_profile_photo(user_type, user_id):
         return "Not Found", 404
 
     if path and os.path.exists(path) and os.path.splitext(path)[1].lower() in ('.jpg', '.jpeg', '.png', '.webp'):
-        from flask import send_file
         return send_file(os.path.abspath(path))
 
     if not user:
