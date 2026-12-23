@@ -19,6 +19,7 @@
 
 <p align="center">
   <a href="#key-features">Features</a> •
+  <a href="#application-screenshots">Screenshots</a> •
   <a href="#system-architecture">Architecture</a> •
   <a href="#tech-stack">Tech Stack</a> •
   <a href="#getting-started">Getting Started</a> •
@@ -35,6 +36,7 @@
 
 - [Overview](#overview)
 - [Key Features](#key-features)
+- [Application Screenshots](#application-screenshots)
 - [Visual Pipeline](#visual-pipeline)
 - [System Architecture](#system-architecture)
 - [Tech Stack](#tech-stack)
@@ -90,6 +92,69 @@
 - **Bulk Student Enrollment (ZIP)** — Upload a `.zip` archive formatted strictly as `ERP_ID-Name-Department.jpg` (e.g., `2024CS01-Alice-Science.jpg`) to enroll students in batch.
 - **Background Cloud Sync Daemon** — Periodic background synchronization worker (`utils/cloud_sync.py`) started automatically with the server.
 - **Full Audit Trail** — Tracks administrative and security events in `AuditLog` and `AccessLog`.
+
+<p align="center"><img src="docs/assets/divider.svg" width="100%" alt="" /></p>
+
+## <img src="docs/assets/icons/monitor.svg" width="24" height="24" align="absmiddle" alt="" /> Application Screenshots
+
+Real UI captures from running Attend-IQ locally with seeded demo data (placeholder avatars are shown on the virtual ID cards).
+
+### <img src="docs/assets/icons/camera.svg" width="20" height="20" align="absmiddle" alt="" /> Entry, Sign-In & Onboarding
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/home-scanner.png" alt="Attend-IQ Home Face Scanner Landing Page" width="100%" />
+      <br /><sub><b>Live Face Scanner &amp; Portal Hub</b> (<code>/</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/management-login.png" alt="Management and Staff Sign-In Screen" width="100%" />
+      <br /><sub><b>Staff &amp; Admin Sign-In</b> (<code>/login</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/screenshots/staff-registration.png" alt="Staff Registration and Face Onboarding Form" width="82%" />
+      <br /><sub><b>Staff Registration &amp; Face Onboarding</b> (<code>/register</code>) — photo upload or live webcam capture with explicit biometric consent</sub>
+    </td>
+  </tr>
+</table>
+
+### <img src="docs/assets/icons/layers.svg" width="20" height="20" align="absmiddle" alt="" /> Admin Command Center & Governance
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/admin-dashboard.png" alt="Admin Dashboard with all management modules" width="100%" />
+      <br /><sub><b>Admin Dashboard</b> (<code>/admin/dashboard</code>) — 13 modular controls &amp; pending count badge</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/analytics-dashboard.png" alt="Attendance Analytics and System Health Monitoring" width="100%" />
+      <br /><sub><b>Analytics, AI Insights &amp; System Health</b> (<code>/analytics/dashboard</code>)</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/assets/screenshots/staff-requests.png" alt="Staff Registration Requests Approval Queue" width="82%" />
+      <br /><sub><b>Staff Registration Requests Queue</b> (<code>/admin/staff-requests</code>) — review, approve, reject, or request corrections</sub>
+    </td>
+  </tr>
+</table>
+
+### <img src="docs/assets/icons/users.svg" width="20" height="20" align="absmiddle" alt="" /> Student & Faculty Portals
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/student-dashboard.png" alt="Student Dashboard and Virtual ID Card" width="100%" />
+      <br /><sub><b>Student Dashboard &amp; Virtual ID</b> (<code>/student/dashboard</code>)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/screenshots/staff-dashboard.png" alt="Staff Dashboard and Faculty Virtual ID Card" width="100%" />
+      <br /><sub><b>Faculty / Staff Dashboard</b> (<code>/staff/dashboard</code>)</sub>
+    </td>
+  </tr>
+</table>
 
 <p align="center"><img src="docs/assets/divider.svg" width="100%" alt="" /></p>
 
