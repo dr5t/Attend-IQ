@@ -11,18 +11,18 @@
 <div class="row justify-content-center">
 
     <div class="col-md-4 mb-4">
-        <div class="virtual-id-card">
+        <div class="virtual-id-card staff-id-card">
             <div class="id-header">
                 <span class="id-logo">ATTEND-IQ</span>
             </div>
 
             <div class="id-photo-container">
                 <img src="{{ url_for('auth.get_profile_photo', user_type='user', user_id=current_user.id) }}"
-                    class="id-photo" alt="Staff Photo">
+                    class="id-photo" alt="{{ current_user.display_name }}">
             </div>
 
             <div class="id-details">
-                <div class="id-name">{{ current_user.username }}</div>
+                <div class="id-name">{{ current_user.display_name }}</div>
                 <div class="id-role">{{ current_user.role|upper }}</div>
 
                 <div class="id-info-grid">

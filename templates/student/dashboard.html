@@ -123,7 +123,7 @@
                 <h4 class="text-warning"><i class="bi bi-bell"></i> Notice from Management</h4>
                 <div style="max-height: 200px; overflow-y: auto;">
                     {% for notif in notifications %}
-                    <div class="alert alert-dark border-warning text-white p-2 mb-2" style="font-size: 0.9rem;">
+                    <div class="alert border border-warning border-opacity-50 text-white p-2 mb-2" style="font-size: 0.9rem; background: rgba(15, 23, 42, 0.72);">
                         <strong>{{ notif.timestamp.strftime('%d/%m') }}:</strong> {{ notif.message }}
                     </div>
                     {% endfor %}

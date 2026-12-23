@@ -60,16 +60,16 @@
 </div>
 
 <div class="row mt-4">
-    <div class="col-md-6 mt-4">
+    <div class="col-md-6 mb-4">
         <div class="module-card module-purple">
             <h3 class="module-title mb-3">Role Distribution</h3>
-            <div style="height: 300px; display: flex; justify-content: center;">
+            <div style="height: 290px; position: relative; width: 100%; flex-shrink: 0;">
                 <canvas id="roleChart"></canvas>
             </div>
         </div>
     </div>
 
-    <div class="col-md-6">
+    <div class="col-md-6 mb-4">
         <div class="module-card module-cyan">
             <h3 class="module-title mb-3">Live Statistics</h3>
             <div class="card-body p-0">
@@ -156,6 +156,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+    Chart.defaults.color = '#cbd5e1';
+    Chart.defaults.borderColor = 'rgba(255, 255, 255, 0.1)';
+    Chart.defaults.animation = { duration: 250 };
     const studentCount = Number("{{ student_count }}");
     const staffCount = Number("{{ staff_count }}");
     const adminCount = Number("{{ admin_count }}");
@@ -167,12 +170,15 @@
             labels: ['Students', 'Staff', 'Admin'],
             datasets: [{
                 data: [studentCount, staffCount, adminCount],
-                backgroundColor: ['#0d6efd', '#198754', '#ffc107'],
+                backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'],
+                borderColor: 'rgba(15, 23, 42, 0.8)',
+                borderWidth: 2,
                 hoverOffset: 4
             }]
         },
         options: {
             responsive: true,
+            maintainAspectRatio: false,
             plugins: {
                 legend: {
                     position: 'bottom'

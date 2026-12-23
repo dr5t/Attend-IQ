@@ -97,7 +97,7 @@
 
 ## <img src="docs/assets/icons/monitor.svg" width="24" height="24" align="absmiddle" alt="" /> Application Screenshots
 
-Real UI captures from running Attend-IQ locally with seeded demo data (placeholder avatars are shown on the virtual ID cards).
+Real UI captures from running Attend-IQ locally with seeded demo data (users without uploaded photos automatically receive dynamic name-initials SVG avatars).
 
 ### <img src="docs/assets/icons/camera.svg" width="20" height="20" align="absmiddle" alt="" /> Entry, Sign-In & Onboarding
 

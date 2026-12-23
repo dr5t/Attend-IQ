@@ -1,9 +1,11 @@
-from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session
+from flask import Blueprint, render_template, redirect, url_for, request, flash, jsonify, session, Response
 auth_bp = Blueprint('auth', __name__)
 
 from flask_login import login_user, logout_user, login_required, current_user
 from models import User, StaffRegistrationRequest, AuditLog, db
 from werkzeug.security import check_password_hash, generate_password_hash
+import hashlib
+import html
 import os
 import face_recognition
 import numpy as np
@@ -737,10 +739,54 @@ def re_enroll():
 def face_login():
     return jsonify({'status': 'fail', 'message': 'Staff sign-in requires both password and live face verification.'}), 403
 
+_AVATAR_GRADIENTS = (
+    ('#06b6d4', '#6366f1'),
+    ('#10b981', '#0ea5e9'),
+    ('#8b5cf6', '#ec4899'),
+    ('#3b82f6', '#06b6d4'),
+    ('#f59e0b', '#ef4444'),
+    ('#6366f1', '#14b8a6'),
+)
+
+_HONORIFICS = {'dr', 'prof', 'mr', 'mrs', 'ms', 'mx'}
+
+
+def _extract_initials(name):
+    tokens = [t for t in re.split(r'[\s_.-]+', (name or '').strip()) if t]
+    while len(tokens) > 1 and tokens[0].lower() in _HONORIFICS:
+        tokens.pop(0)
+    if not tokens:
+        return 'U'
+    if len(tokens) == 1:
+        return tokens[0][:2].upper()
+    return (tokens[0][0] + tokens[-1][0]).upper()
+
+
+def _generate_initials_avatar_svg(name, seed=''):
+    initials = html.escape(_extract_initials(name))
+    digest = hashlib.sha256(f'{seed}:{name}'.encode('utf-8')).digest()
+    c1, c2 = _AVATAR_GRADIENTS[digest[0] % len(_AVATAR_GRADIENTS)]
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" '
+        f'aria-label="{initials}">'
+        '<defs><linearGradient id="avatarGrad" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="{c1}"/><stop offset="100%" stop-color="{c2}"/>'
+        '</linearGradient></defs>'
+        '<rect width="240" height="240" fill="url(#avatarGrad)"/>'
+        '<circle cx="120" cy="120" r="108" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>'
+        f'<text x="120" y="122" text-anchor="middle" dominant-baseline="central" fill="#ffffff" '
+        'font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif" '
+        f'font-size="88" font-weight="700" letter-spacing="2">{initials}</text>'
+        '</svg>'
+    )
+    return Response(svg, mimetype='image/svg+xml', headers={'Cache-Control': 'private, max-age=300'})
+
+
 @auth_bp.route('/photo/<user_type>/<int:user_id>')
 @login_required
 def get_profile_photo(user_type, user_id):
     path = None
+    user = None
     if user_type == 'student':
         from models import Student
         user = db.session.get(Student, user_id)
@@ -761,9 +807,15 @@ def get_profile_photo(user_type, user_id):
                 return "Access Denied", 403
         if user and user.face_encoding_path:
             path = user.face_encoding_path
-            
+    else:
+        return "Not Found", 404
+
     if path and os.path.exists(path) and os.path.splitext(path)[1].lower() in ('.jpg', '.jpeg', '.png', '.webp'):
         from flask import send_file
         return send_file(os.path.abspath(path))
-    
-    return redirect(url_for('static', filename='images/default_avatar.png'))
+
+    if not user:
+        return "Not Found", 404
+
+    display_name = getattr(user, 'display_name', None) or getattr(user, 'full_name', None) or getattr(user, 'name', None) or getattr(user, 'username', 'User')
+    return _generate_initials_avatar_svg(display_name, seed=f"{user_type}:{user_id}")
