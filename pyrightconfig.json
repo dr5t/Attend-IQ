@@ -1,8 +1,5 @@
 {
-  "venvPath": "C:\\Users\\ayush\\SMAS\\Smart-Attendance-System",
+  "venvPath": ".",
   "venv": ".venv",
-  "pythonVersion": "3.10",
-  "extraPaths": [
-    "C:\\Users\\ayush\\SMAS\\Smart-Attendance-System\\.venv\\Lib\\site-packages"
-  ]
+  "pythonVersion": "3.10"
 }
