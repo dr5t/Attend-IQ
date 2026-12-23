@@ -1,25 +1,34 @@
+from typing import Any, TYPE_CHECKING
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from datetime import datetime
 
 db = SQLAlchemy()
 
+if TYPE_CHECKING:
+    class BaseModel:
+        query: Any
+
+        def __init__(self, **kwargs: Any) -> None: ...
+else:
+    BaseModel = db.Model
+
 role_permissions = db.Table('role_permissions',
     db.Column('role_id', db.Integer, db.ForeignKey('role.id'), primary_key=True),
     db.Column('permission_id', db.Integer, db.ForeignKey('permission.id'), primary_key=True)
 )
 
-class Role(db.Model):
+class Role(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(50), unique=True, nullable=False)
     permissions = db.relationship('Permission', secondary=role_permissions, lazy='subquery',
         backref=db.backref('roles', lazy=True))
 
-class Permission(db.Model):
+class Permission(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), unique=True, nullable=False)
 
-class User(UserMixin, db.Model):
+class User(UserMixin, BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(150), unique=True, nullable=False)
     password_hash = db.Column(db.String(150), nullable=False)
@@ -55,7 +64,7 @@ class User(UserMixin, db.Model):
             if p.name == perm_name: return True
         return False
 
-class StaffRegistrationRequest(db.Model):
+class StaffRegistrationRequest(BaseModel):
     __tablename__ = 'staff_registration_request'
 
     id = db.Column(db.Integer, primary_key=True)
@@ -70,7 +79,7 @@ class StaffRegistrationRequest(db.Model):
     user = db.relationship('User', foreign_keys=[user_id], backref=db.backref('staff_registration_request', uselist=False, cascade='all, delete-orphan'))
     reviewer = db.relationship('User', foreign_keys=[reviewed_by_admin_id])
 
-class Student(db.Model, UserMixin):
+class Student(BaseModel, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     erp_id = db.Column(db.String(50), unique=True, nullable=False)
     password_hash = db.Column(db.String(150), nullable=False)
@@ -91,7 +100,7 @@ class Student(db.Model, UserMixin):
     def display_name(self):
         return self.name
 
-class AccessLog(db.Model):
+class AccessLog(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
     student_name = db.Column(db.String(150)) 
@@ -105,7 +114,7 @@ class AccessLog(db.Model):
     room = db.Column(db.String(100))
     synced_to_cloud = db.Column(db.Boolean, default=False)
 
-class ClassSchedule(db.Model):
+class ClassSchedule(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     department = db.Column(db.String(100), nullable=False)
     subject = db.Column(db.String(150), nullable=False)
@@ -115,7 +124,7 @@ class ClassSchedule(db.Model):
     start_time = db.Column(db.String(20), nullable=False) 
     end_time = db.Column(db.String(20), nullable=False) 
 
-class AuditLog(db.Model):
+class AuditLog(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
     user_name = db.Column(db.String(150), nullable=False)
@@ -123,7 +132,7 @@ class AuditLog(db.Model):
     action = db.Column(db.String(150), nullable=False)
     details = db.Column(db.Text)
 
-class Leave(db.Model):
+class Leave(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
     start_date = db.Column(db.String(20), nullable=False)
@@ -133,7 +142,7 @@ class Leave(db.Model):
     
     student = db.relationship('Student', backref=db.backref('leaves', lazy=True, cascade="all, delete-orphan"))
 
-class Notification(db.Model):
+class Notification(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('student.id'), nullable=False)
     message = db.Column(db.String(500), nullable=False)
@@ -143,19 +152,19 @@ class Notification(db.Model):
 
     student = db.relationship('Student', backref=db.backref('notifications', lazy=True, cascade="all, delete-orphan"))
 
-class LocationSettings(db.Model):
+class LocationSettings(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     latitude = db.Column(db.Float, nullable=False)
     longitude = db.Column(db.Float, nullable=False)
     radius = db.Column(db.Float, nullable=False, default=100.0)
 
-class GeofenceZone(db.Model):
+class GeofenceZone(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(150), nullable=False)
     zone_type = db.Column(db.String(50), default="Classroom")
     coordinates_json = db.Column(db.Text, nullable=False)
 
-class DepartmentRule(db.Model):
+class DepartmentRule(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     department_name = db.Column(db.String(100), unique=True, nullable=False)
     late_time = db.Column(db.String(20), default='09:15')
@@ -165,12 +174,12 @@ class DepartmentRule(db.Model):
     longitude = db.Column(db.Float, nullable=True)
     radius = db.Column(db.Float, default=200.0)
 
-class SystemSettings(db.Model):
+class SystemSettings(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     emergency_mode = db.Column(db.Boolean, default=False)
     emergency_message = db.Column(db.String(500), default="EMERGENCY: Please follow emergency protocols immediately.")
 
-class FaceAccuracyLog(db.Model):
+class FaceAccuracyLog(BaseModel):
     id = db.Column(db.Integer, primary_key=True)
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
     user_type = db.Column(db.String(50)) #

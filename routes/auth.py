@@ -11,6 +11,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 import face_recognition
 import numpy as np
@@ -195,7 +196,7 @@ def _pose_matches(landmarks, pose):
     return abs(yaw) < 0.18 and 0.5 < pitch < 0.95
 
 
-def admin_face_login(user_id, encoding, rgb, location):
+def admin_face_login(user_id, encoding, rgb, location) -> dict[str, Any]:
     user = load_active_admin(user_id)
     if user is None:
         session.pop('face_challenge', None)
@@ -227,7 +228,7 @@ def admin_face_login(user_id, encoding, rgb, location):
     return dict(status='success', redirect=_admin_login(user, 'Admin live face sign-in'))
 
 
-def _enroll_admin(user, encoding, rgb, location):
+def _enroll_admin(user, encoding, rgb, location) -> tuple[dict[str, Any], int]:
     if request.form.get('consent') != 'yes':
         return dict(status='error', message='Confirm biometric consent first.'), 400
     if not session.get('enroll_challenge') or session['enroll_challenge'].get('user') != user.id:
@@ -251,8 +252,12 @@ def _enroll_admin(user, encoding, rgb, location):
     encrypted = encrypt_face_embedding(encoding)
     changed = User.query.filter_by(id=user.id, face_embedding=None, face_encoding_path=None,
                                    password_hash=user.password_hash, account_status=user.account_status) \
-        .update(dict(face_embedding=encrypted, registration_method='live_camera',
-                     registered_at=_utc_now(), biometric_consent=True))
+        .update({
+            User.face_embedding: encrypted,
+            User.registration_method: 'live_camera',
+            User.registered_at: _utc_now(),
+            User.biometric_consent: True,
+        })
     if changed != 1:
         db.session.rollback()
         return dict(status='error', message='Account changed. Sign in again.'), 409
@@ -609,8 +614,8 @@ def verify_staff_face():
         captured_at = request.form.get('captured_at')
         rgb_image = fresh_frame(photo.read(), captured_at)
         encoding, issue, _, location = assess_frame(rgb_image)
-        if issue:
-            return jsonify(status='fail', code='quality', message=issue), 200
+        if issue or encoding is None or location is None:
+            return jsonify(status='fail', code='quality', message=issue or 'Face could not be detected.'), 200
         top, right, bottom, left = location
         box = [left, top, right, bottom]
         if _needs_camera(user):
@@ -679,8 +684,8 @@ def api_face_login():
     try:
         rgb = fresh_frame(photo.read(), request.form.get('captured_at'))
         encoding, issue, _, location = assess_frame(rgb)
-        if issue:
-            return jsonify(status='fail', code='quality', message=issue), 200
+        if issue or encoding is None or location is None:
+            return jsonify(status='fail', code='quality', message=issue or 'Face could not be detected.'), 200
     except ValueError as error:
         return jsonify(status='fail', message=str(error)), 200
     except Exception:
